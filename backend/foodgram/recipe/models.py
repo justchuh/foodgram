@@ -19,7 +19,9 @@ class User(AbstractUser):
     last_name = models.CharField("фамилия", max_length=150, blank=False)
     avatar = models.ImageField("аватар", upload_to="avatars/",
                                null=True, blank=True)
-
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['username', 'first_name', 'last_name']
+    
     class Meta:
         verbose_name = "Пользователь"
         verbose_name_plural = "пользователи"
