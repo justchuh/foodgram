@@ -1,0 +1,152 @@
+from django.db import models
+from django.contrib.auth.models import AbstractUser
+from django.core.validators import MinValueValidator
+from .constants import MAX_LENGTH_STRING, MAX_LENGTH_TEXT, MAX_LENGTH_SLUG, MAX_MAIL_LENGTH
+
+
+class User(AbstractUser):
+    email = models.EmailField(
+        "почта",
+        max_length=MAX_MAIL_LENGTH,
+        unique=True,
+    )
+    first_name = models.CharField("имя", max_length=150, blank=False)
+    last_name = models.CharField("фамилия", max_length=150, blank=False)
+    avatar = models.ImageField("аватар", upload_to="avatars/",
+                               null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Пользователь"
+        verbose_name_plural = "пользователи"
+
+
+class Tag(models.Model):
+    name = models.CharField(max_length=MAX_LENGTH_SLUG, unique=True)
+    slug = models.SlugField(max_length=MAX_LENGTH_SLUG, unique=True)
+
+    class Meta:
+        verbose_name = "Тег"
+        verbose_name_plural = "теги"
+
+
+class Ingredient(models.Model):
+    name = models.CharField(max_length=MAX_LENGTH_STRING, unique=True)
+    measurement_unit = models.CharField(max_length=MAX_LENGTH_STRING)
+
+    class Meta:
+        verbose_name = "Ингредиент"
+        verbose_name_plural = "ингредиенты"
+
+
+class RecipeIngredient(models.Model):
+    recipe = models.ForeignKey(
+        "Recipe", on_delete=models.CASCADE,
+        related_name="recipe_ingredients",
+    )
+    ingredient = models.ForeignKey(
+        Ingredient, on_delete=models.CASCADE,
+        related_name="recipe_ingredients",
+    )
+    amount = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+
+    class Meta:
+        verbose_name = "Ингредиент в рецепте"
+        verbose_name_plural = "ингредиенты в рецепте"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["recipe", "ingredient"],
+                name="unique_recipe_ingredient",
+            ),
+        ]
+
+
+class Recipe(models.Model):
+    author = models.ForeignKey(User, on_delete=models.CASCADE)
+    name = models.CharField(max_length=MAX_LENGTH_STRING)
+    # нужно добавить картинку по умолчанию но потом
+    image = models.ImageField()
+    text = models.TextField(max_length=MAX_LENGTH_TEXT)
+    cooking_time = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)]
+    )
+    tags = models.ManyToManyField(Tag)
+    ingredient = models.ManyToManyField(
+        Ingredient, through=RecipeIngredient, related_name='recipes')
+
+    class Meta:
+        verbose_name = "Рецепт"
+        verbose_name_plural = "рецепты"
+
+
+class Favorite(models.Model):
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="favorites"
+    )
+    recipe = models.ForeignKey(
+        Recipe, on_delete=models.CASCADE, related_name="favorited_by"
+    )
+
+    class Meta:
+        verbose_name = "Избранное"
+        verbose_name_plural = "Избранное"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "recipe"],
+                name="unique_user_favorite_recipe",
+            ),
+        ]
+
+
+class ShoppingCart(models.Model):
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="shopping_cart"
+    )
+    recipes = models.ForeignKey(
+        Recipe, on_delete=models.CASCADE, related_name="in_shopping_cart_of"
+    )
+
+    class Meta:
+        verbose_name = "Список покупок"
+        verbose_name_plural = "Списки покупок"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "recipes"],
+                name="unique_user_cart_recipe",
+            ),
+        ]
+
+
+class Subscription(models.Model):
+    """Подписка пользователя (`user`) на автора (`author`)."""
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="subscriptions",
+    )
+    author = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="subscribers",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Подписка"
+        verbose_name_plural = "подписки"
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "author"],
+                name="unique_user_author_subscription",
+            ),
+            models.CheckConstraint(
+                check=~models.Q(user=models.F("author")),
+                name="subscription_no_self_follow",
+            ),
+        ]
+
+    def clean(self):
+        if self.user_id == self.author_id:
+            from django.core.exceptions import ValidationError
+            raise ValidationError("Нельзя подписаться на самого себя.")
