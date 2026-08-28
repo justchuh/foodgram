@@ -1,7 +1,12 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinValueValidator
-from .constants import MAX_LENGTH_STRING, MAX_LENGTH_TEXT, MAX_LENGTH_SLUG, MAX_MAIL_LENGTH
+from .constants import (
+    MAX_LENGTH_STRING,
+    MAX_LENGTH_TEXT,
+    MAX_LENGTH_SLUG,
+    MAX_MAIL_LENGTH,
+)
 
 
 class User(AbstractUser):
