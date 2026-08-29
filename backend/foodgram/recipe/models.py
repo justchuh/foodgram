@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinValueValidator
+from django.core.exceptions import ValidationError
 from .constants import (
     MAX_LENGTH_STRING,
     MAX_LENGTH_TEXT,
@@ -21,7 +22,7 @@ class User(AbstractUser):
                                null=True, blank=True)
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username', 'first_name', 'last_name']
-    
+
     class Meta:
         verbose_name = "Пользователь"
         verbose_name_plural = "пользователи"
@@ -50,7 +51,7 @@ class RecipeIngredient(models.Model):
         "Recipe", on_delete=models.CASCADE,
         related_name="recipe_ingredients",
     )
-    ingredient = models.ForeignKey(
+    ingredients = models.ForeignKey(
         Ingredient, on_delete=models.CASCADE,
         related_name="recipe_ingredients",
     )
@@ -61,7 +62,7 @@ class RecipeIngredient(models.Model):
         verbose_name_plural = "ингредиенты в рецепте"
         constraints = [
             models.UniqueConstraint(
-                fields=["recipe", "ingredient"],
+                fields=["recipe", "ingredients"],
                 name="unique_recipe_ingredient",
             ),
         ]
@@ -71,13 +72,13 @@ class Recipe(models.Model):
     author = models.ForeignKey(User, on_delete=models.CASCADE)
     name = models.CharField(max_length=MAX_LENGTH_STRING)
     # нужно добавить картинку по умолчанию но потом
-    image = models.ImageField()
+    image = models.ImageField(upload_to='recipes_image/')
     text = models.TextField(max_length=MAX_LENGTH_TEXT)
     cooking_time = models.PositiveIntegerField(
         validators=[MinValueValidator(1)]
     )
-    tags = models.ManyToManyField(Tag)
-    ingredient = models.ManyToManyField(
+    tags = models.ManyToManyField(Tag, related_name='recipes')
+    ingredients = models.ManyToManyField(
         Ingredient, through=RecipeIngredient, related_name='recipes')
 
     class Meta:
@@ -155,5 +156,4 @@ class Subscription(models.Model):
 
     def clean(self):
         if self.user_id == self.author_id:
-            from django.core.exceptions import ValidationError
             raise ValidationError("Нельзя подписаться на самого себя.")
