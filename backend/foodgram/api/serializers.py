@@ -2,21 +2,11 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from recipe.models import Recipe, Favorite, ShoppingCart, Tag
+from recipe.constants import MAX_LENGTH_AVATARNAME
 import base64
+import uuid
 from django.core.files.base import ContentFile
-
 User = get_user_model()
-
-
-class TagSerializer(serializers.ModelSerializer):
-
-    class Meta:
-        model = Tag
-        fields = ['name', 'slug', 'id']
-
-
-class IngredientSerializer(serializers.ModelSerializer):
-    pass
 
 
 class Base64ImageField(serializers.ImageField):
@@ -24,8 +14,9 @@ class Base64ImageField(serializers.ImageField):
         if isinstance(data, str) and data.startswith('data:image'):
             format, imgstr = data.split(';base64,')
             ext = format.split('/')[-1]
+            new_name = uuid.uuid4().hex[:MAX_LENGTH_AVATARNAME] + '.'
 
-            data = ContentFile(base64.b64decode(imgstr), name='temp.' + ext)
+            data = ContentFile(base64.b64decode(imgstr), name=new_name + ext)
 
         return super().to_internal_value(data)
 
@@ -40,6 +31,25 @@ class Base64ImageField(serializers.ImageField):
 
         # Если request нет - строим из настроек
         return value.url
+
+
+class UserAvatarSerializer(serializers.ModelSerializer):
+    avatar = Base64ImageField()
+
+    class Meta:
+        model = User
+        fields = ('avatar', )
+
+
+class TagSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Tag
+        fields = ('name', 'slug', 'id')
+
+
+class IngredientSerializer(serializers.ModelSerializer):
+    pass
 
 
 class UserSerializer(serializers.ModelSerializer):
