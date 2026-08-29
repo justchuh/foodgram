@@ -80,8 +80,10 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
 class RecipeSerializer(serializers.ModelSerializer):
     image = Base64ImageField()
-    tags =
-    ingredients =
+    # tags = вложенное поле с тегами
+    # ingredients = Вложенное поле с ингридиентами
+    # "is_favorited": true,
+    # "is_in_shopping_cart": true,  и нужно вот это реализовать в API с помощью поля метода
     author = UserSerializer(many=False, read_only=True)
 
     class Meta:
