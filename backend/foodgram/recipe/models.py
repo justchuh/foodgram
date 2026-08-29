@@ -1,3 +1,4 @@
+import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinValueValidator
@@ -7,6 +8,7 @@ from .constants import (
     MAX_LENGTH_TEXT,
     MAX_LENGTH_SLUG,
     MAX_MAIL_LENGTH,
+    MAX_SHORT_LINK_LENGTH,
 )
 
 
@@ -80,10 +82,20 @@ class Recipe(models.Model):
     tags = models.ManyToManyField(Tag, related_name='recipes')
     ingredients = models.ManyToManyField(
         Ingredient, through=RecipeIngredient, related_name='recipes')
+    short_code = models.CharField(
+        max_length=MAX_SHORT_LINK_LENGTH, unique=True, blank=True)
 
     class Meta:
         verbose_name = "Рецепт"
         verbose_name_plural = "рецепты"
+
+    def save(self, *args, **kwargs):
+        if not self.short_code:
+            code = uuid.uuid4().hex[:8]
+            while Recipe.objects.filter(short_code=code).exists():
+                code = uuid.uuid4().hex[:8]
+            self.short_code = code
+        super().save(*args, **kwargs)
 
 
 class Favorite(models.Model):

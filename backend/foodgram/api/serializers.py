@@ -1,11 +1,22 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
-from recipe.models import Recipe
+from recipe.models import Recipe, Favorite, ShoppingCart, Tag
 import base64
 from django.core.files.base import ContentFile
 
 User = get_user_model()
+
+
+class TagSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Tag
+        fields = ['name', 'slug', 'id']
+
+
+class IngredientSerializer(serializers.ModelSerializer):
+    pass
 
 
 class Base64ImageField(serializers.ImageField):
@@ -80,15 +91,26 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
 class RecipeSerializer(serializers.ModelSerializer):
     image = Base64ImageField()
-    # tags = вложенное поле с тегами
-    # ingredients = Вложенное поле с ингридиентами
-    # "is_favorited": true,
-    # "is_in_shopping_cart": true,  и нужно вот это реализовать в API с помощью поля метода
+    tags = TagSerializer(many=True)
+    ingredients = IngredientSerializer(many=True)
+    is_favorited = serializers.SerializerMethodField()
+    is_in_shopping_cart = serializers.SerializerMethodField()
     author = UserSerializer(many=False, read_only=True)
 
     class Meta:
         model = Recipe
-        fields = ('id', 'author', 'ingredients' 'tags',
+        fields = ('id', 'author', 'ingredients', 'tags',
                   'image', 'name', 'text' 'cooking_time')
-        # read_only = ('ingredients' 'tags', 'image',
-        #              'name', 'text' 'cooking_time')
+        read_only_fields = ('id', 'image', 'author')
+
+    def get_is_favorited(self, obj):
+        request = self.context.get("request")
+        if request is None or request.user.is_anonymous:
+            return False
+        return obj.favorited_by.exists()
+
+    def get_is_in_shopping_cart(self, obj):
+        request = self.context.get("request")
+        if request is None or request.user.is_anonymous:
+            return False
+        return obj.in_shopping_cart_of.exists()
