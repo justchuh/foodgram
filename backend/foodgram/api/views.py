@@ -1,17 +1,18 @@
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Sum
 from rest_framework.filters import SearchFilter
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from rest_framework import generics
-from recipe.models import Favorite, Recipe, ShoppingCart, Tag, Ingredient
+from recipe.models import Favorite, Recipe, ShoppingCart, Tag, Ingredient, ShoppingCart, RecipeIngredient
 from api.serializers import RecipeSerializer, TagSerializer, IngredientSerializer
 from django.urls import reverse
 from django.shortcuts import get_object_or_404
 from django.views.generic import RedirectView
+from django.http import HttpResponse
 from djoser.views import UserViewSet as DjoserViewSet
 from .serializers import UserAvatarSerializer, RecipeShortSerializer
+from .csv_export import export_ingredients_to_csv
 
 
 class UserViewSet(DjoserViewSet):
@@ -20,7 +21,7 @@ class UserViewSet(DjoserViewSet):
     def avatar(self, request):
         user = self.request.user
         if request.method == "DELETE":
-            user.avatar.delete(save=True)  # удаляет файл и обновляет БД
+            user.avatar.delete(save=True)
             return Response(status=status.HTTP_204_NO_CONTENT)
 
         serializer = UserAvatarSerializer(
@@ -98,6 +99,52 @@ class RecipeViewSet(viewsets.ModelViewSet):
             recipe, context={'request': request})
         return Response(
             data=serializer_recipe.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post', 'delete'], url_path='shopping_cart')
+    def manage_shopping_cart(self, request, pk=None):
+        recipe = get_object_or_404(Recipe, pk=pk)
+        current_user = request.user
+
+        if request.method == 'DELETE':
+            deleted, _ = ShoppingCart.objects.filter(
+                user=current_user, recipe=recipe
+            ).delete()
+            if deleted == 0:
+                return Response(status=status.HTTP_400_BAD_REQUEST)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
+        _, created = ShoppingCart.objects.get_or_create(
+            user=current_user, recipe=recipe
+        )
+        if not created:
+            return Response(status=status.HTTP_400_BAD_REQUEST)
+
+        serializer_recipe = RecipeShortSerializer(
+            recipe, context={'request': request})
+        return Response(
+            data=serializer_recipe.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['get'], url_path='download_shopping_cart')
+    def download_shopping_cart(self, request):
+        current_user = request.user
+        ingredients = (
+            RecipeIngredient.objects
+            .filter(recipe__in_shopping_cart_of__user=current_user)
+            .values('ingredients__name', 'ingredients__measurement_unit')
+            .annotate(total_amount=Sum('amount'))
+            .order_by('ingredients__name')
+        )
+
+        csv_string = export_ingredients_to_csv(ingredients)
+
+        response = HttpResponse(
+            '\ufeff' + csv_string,
+            content_type='text/csv; charset=utf-8'
+        )
+        response['Content-Disposition'] = (
+            'attachment; filename="shopping_cart.csv"'
+        )
+        return response
 
 
 class TagViewSet(viewsets.ReadOnlyModelViewSet):
