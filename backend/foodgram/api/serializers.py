@@ -1,20 +1,21 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
-from recipe.models import Recipe, Favorite, ShoppingCart, Tag
+from recipe.models import Recipe, Favorite, ShoppingCart, Tag, Ingredient
 from recipe.constants import MAX_LENGTH_AVATARNAME
 import base64
 import uuid
 from django.core.files.base import ContentFile
+
 User = get_user_model()
 
 
 class Base64ImageField(serializers.ImageField):
     def to_internal_value(self, data):
-        if isinstance(data, str) and data.startswith('data:image'):
-            format, imgstr = data.split(';base64,')
-            ext = format.split('/')[-1]
-            new_name = uuid.uuid4().hex[:MAX_LENGTH_AVATARNAME] + '.'
+        if isinstance(data, str) and data.startswith("data:image"):
+            format, imgstr = data.split(";base64,")
+            ext = format.split("/")[-1]
+            new_name = uuid.uuid4().hex[:MAX_LENGTH_AVATARNAME] + "."
 
             data = ContentFile(base64.b64decode(imgstr), name=new_name + ext)
 
@@ -25,7 +26,7 @@ class Base64ImageField(serializers.ImageField):
             return None
 
         # Если есть request - используем его
-        request = self.context.get('request')
+        request = self.context.get("request")
         if request:
             return request.build_absolute_uri(value.url)
 
@@ -38,22 +39,26 @@ class UserAvatarSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ('avatar', )
+        fields = ("avatar",)
 
 
 class TagSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Tag
-        fields = ('name', 'slug', 'id')
+        fields = ("name", "slug", "id")
 
 
 class IngredientSerializer(serializers.ModelSerializer):
-    pass
+
+    class Meta:
+        model = Ingredient
+        fields = ("id", "name", "measurement_unit")
 
 
 class UserSerializer(serializers.ModelSerializer):
     """Сериализатор для отдачи данных пользователя."""
+
     avatar = Base64ImageField()
 
     class Meta:
@@ -90,13 +95,21 @@ class UserCreateSerializer(serializers.ModelSerializer):
         try:
             validate_password(attrs["password"])
         except Exception as exc:
-            raise serializers.ValidationError(
-                {"password": list(exc.messages)}
-            )
+            raise serializers.ValidationError({"password": list(exc.messages)})
         return attrs
 
     def create(self, validated_data):
         return User.objects.create_user(**validated_data)
+
+
+class RecipeShortSerializer(serializers.ModelField):
+    image = Base64ImageField()
+
+    class Meta:
+        model = Recipe
+        fields = (
+            'id', 'name', 'image', 'cooking_time'
+        )
 
 
 class RecipeSerializer(serializers.ModelSerializer):
@@ -109,9 +122,17 @@ class RecipeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Recipe
-        fields = ('id', 'author', 'ingredients', 'tags',
-                  'image', 'name', 'text' 'cooking_time')
-        read_only_fields = ('id', 'image', 'author')
+        fields = (
+            "id",
+            "author",
+            "ingredients",
+            "tags",
+            "image",
+            "name",
+            "text",
+            "cooking_time",
+        )
+        read_only_fields = ("id", "image", "author")
 
     def get_is_favorited(self, obj):
         request = self.context.get("request")

@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'djoser',
     'api.apps.ApiConfig',
     'recipe.apps.RecipeConfig',
+    'django_filters'
 ]
 
 MIDDLEWARE = [
