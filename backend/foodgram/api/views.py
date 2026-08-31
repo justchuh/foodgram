@@ -16,7 +16,8 @@ from rest_framework.permissions import IsAdminUser, IsAuthenticatedOrReadOnly
 from .permissions import IsAuthorOrReadOnly
 from .csv_export import export_ingredients_to_csv
 from .paginations import LimitPageNumberPaginations
-
+from django_filters.rest_framework import DjangoFilterBackend
+from .filters import RecipeFilter
 User = get_user_model()
 
 
@@ -100,11 +101,13 @@ class RecipeViewSet(viewsets.ModelViewSet):
     pagination_class = LimitPageNumberPaginations
     serializer_class = RecipeSerializer
     http_method_names = ['get', 'post', 'patch', 'delete']
+    filter_backends = [DjangoFilterBackend, ]
+    filterset_class = RecipeFilter
 
     def get_permissions(self):
-        if self.action in ('manage_favorite', 'manage_shopping_cart', 'manage_shopping_cart', 'download_shopping_cart'):
-            return IsAuthenticated
-        return IsAuthorOrReadOnly
+        if self.action in ('manage_favorite', 'manage_shopping_cart', 'download_shopping_cart'):
+            return [IsAuthenticated(), ]
+        return [IsAuthorOrReadOnly(), ]
 
     def get_queryset(self):
         user = self.request.user

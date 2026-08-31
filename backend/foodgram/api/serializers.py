@@ -129,6 +129,8 @@ class RecipeSerializer(serializers.ModelSerializer):
             "name",
             "text",
             "cooking_time",
+            "is_favorited",
+            "is_in_shopping_cart",
         )
         read_only_fields = ("id", "image", "author")
 
