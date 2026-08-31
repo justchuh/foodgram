@@ -45,7 +45,7 @@ class UserViewSet(DjoserViewSet):
                 'request': request,
                 'recipes_limit': request.query_params.get('recipes_limit', 3),
             })
-        return Response(data=serializer_subscribers, status=status.HTTP_200_OK)
+        return Response(data=serializer_subscribers.data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post', 'delete'], url_path='subscribe')
     def manage_subscribe(self, request, pk=None):

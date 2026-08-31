@@ -4,24 +4,28 @@ from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinValueValidator
 from django.core.exceptions import ValidationError
 from .constants import (
-    MAX_LENGTH_STRING,
     MAX_LENGTH_TEXT,
-    MAX_LENGTH_SLUG,
-    MAX_MAIL_LENGTH,
-    MAX_SHORT_LINK_LENGTH,
+    MAX_LENGTH_SLUG_TAG,
+    MAX_LENGTH_NAME_TAG,
+    MAX_LENGTH_MAIL_LENGTH,
+    MAX_LENGTH_SHORT_LINK,
+    MAX_LENGTH_NAME,
+    MAX_LENGTH_MEASUREMENT_UNIT,
+    MAX_LENGTH_INGREDIENT_NAME,
+    MAX_LENGTH_RECIPE_NAME,
 )
 
 
 class User(AbstractUser):
     email = models.EmailField(
         "почта",
-        max_length=MAX_MAIL_LENGTH,
+        max_length=MAX_LENGTH_MAIL_LENGTH,
         unique=True,
     )
     first_name = models.CharField(
-        "имя", max_length=150, blank=False, null=False)
+        "имя", max_length=MAX_LENGTH_NAME)
     last_name = models.CharField(
-        "фамилия", max_length=150, blank=False, null=False)
+        "фамилия", max_length=MAX_LENGTH_NAME)
     avatar = models.ImageField("аватар", upload_to="avatars/",
                                null=True, blank=True)
     USERNAME_FIELD = 'email'
@@ -33,8 +37,8 @@ class User(AbstractUser):
 
 
 class Tag(models.Model):
-    name = models.CharField(max_length=MAX_LENGTH_SLUG, unique=True)
-    slug = models.SlugField(max_length=MAX_LENGTH_SLUG, unique=True)
+    name = models.CharField(max_length=MAX_LENGTH_NAME_TAG, unique=True)
+    slug = models.SlugField(max_length=MAX_LENGTH_SLUG_TAG, unique=True)
 
     class Meta:
         verbose_name = "Тег"
@@ -42,8 +46,8 @@ class Tag(models.Model):
 
 
 class Ingredient(models.Model):
-    name = models.CharField(max_length=MAX_LENGTH_STRING, unique=True)
-    measurement_unit = models.CharField(max_length=MAX_LENGTH_STRING)
+    name = models.CharField(max_length=MAX_LENGTH_INGREDIENT_NAME, unique=True)
+    measurement_unit = models.CharField(max_length=MAX_LENGTH_MEASUREMENT_UNIT)
 
     class Meta:
         verbose_name = "Ингредиент"
@@ -75,7 +79,7 @@ class RecipeIngredient(models.Model):
 class Recipe(models.Model):
     author = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name='recipes')
-    name = models.CharField(max_length=MAX_LENGTH_STRING)
+    name = models.CharField(max_length=MAX_LENGTH_RECIPE_NAME)
     # нужно добавить картинку по умолчанию но потом
     image = models.ImageField(upload_to='recipes_image/')
     text = models.TextField(max_length=MAX_LENGTH_TEXT)
@@ -86,7 +90,7 @@ class Recipe(models.Model):
     ingredients = models.ManyToManyField(
         Ingredient, through=RecipeIngredient, related_name='recipes')
     short_code = models.CharField(
-        max_length=MAX_SHORT_LINK_LENGTH, unique=True, blank=True)
+        max_length=MAX_LENGTH_SHORT_LINK, unique=True, blank=True)
 
     class Meta:
         verbose_name = "Рецепт"
