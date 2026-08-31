@@ -44,15 +44,21 @@ class UserViewSet(DjoserViewSet):
             permission_classes=[IsAuthenticated, ])
     def get_user_subscriptions(self, request):
         current_user = request.user
-        authors = User.objects.filter(subscribers__user=current_user)
+        authors = User.objects.filter(
+            subscribers__user=current_user).order_by('id').distinct()
+
+        paginator = LimitPageNumberPaginations()
+        page = paginator.paginate_queryset(authors, request)
+
         serializer_subscribers = AuthorSerializer(
-            authors,
+            page,
             many=True,
             context={
                 'request': request,
                 'recipes_limit': request.query_params.get('recipes_limit', 3),
             })
-        return Response(data=serializer_subscribers.data, status=status.HTTP_200_OK)
+        return paginator.get_paginated_response(
+            serializer_subscribers.data)
 
     @action(detail=True, methods=['post', 'delete'],
             url_path='subscribe',
@@ -91,6 +97,7 @@ class RecipeShortRedirectView(RedirectView):
 
 
 class RecipeViewSet(viewsets.ModelViewSet):
+    pagination_class = LimitPageNumberPaginations
     serializer_class = RecipeSerializer
     http_method_names = ['get', 'post', 'patch', 'delete']
 
@@ -204,4 +211,4 @@ class IngredientsViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Ingredient.objects.all()
     serializer_class = IngredientSerializer
     filter_backends = [SearchFilter, ]
-    search_fields = ['name', ]
+    search_fields = ['^name', ]
