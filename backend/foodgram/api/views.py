@@ -12,12 +12,17 @@ from django.shortcuts import get_object_or_404
 from django.views.generic import RedirectView
 from djoser.views import UserViewSet as DjoserViewSet
 from .serializers import UserAvatarSerializer, RecipeShortSerializer
+from rest_framework.permissions import IsAdminUser, IsAuthenticatedOrReadOnly
+from .permissions import IsAuthorOrReadOnly
 from .csv_export import export_ingredients_to_csv
+from .paginations import LimitPageNumberPaginations
 
 User = get_user_model()
 
 
 class UserViewSet(DjoserViewSet):
+    pagination_class = LimitPageNumberPaginations
+
     @action(detail=False, methods=['put', 'delete'], url_path='me/avatar',
             permission_classes=[IsAuthenticated, ])
     def avatar(self, request):
@@ -34,7 +39,9 @@ class UserViewSet(DjoserViewSet):
             UserAvatarSerializer(user).data, status=status.HTTP_200_OK
         )
 
-    @action(detail=False, methods=['get', ], url_path='subscriptions')
+    @action(detail=False, methods=['get', ],
+            url_path='subscriptions',
+            permission_classes=[IsAuthenticated, ])
     def get_user_subscriptions(self, request):
         current_user = request.user
         authors = User.objects.filter(subscribers__user=current_user)
@@ -47,7 +54,9 @@ class UserViewSet(DjoserViewSet):
             })
         return Response(data=serializer_subscribers.data, status=status.HTTP_200_OK)
 
-    @action(detail=True, methods=['post', 'delete'], url_path='subscribe')
+    @action(detail=True, methods=['post', 'delete'],
+            url_path='subscribe',
+            permission_classes=[IsAuthenticated, ])
     def manage_subscribe(self, request, pk=None):
         author = get_object_or_404(User, pk=pk)
         current_user = request.user
@@ -85,6 +94,11 @@ class RecipeViewSet(viewsets.ModelViewSet):
     serializer_class = RecipeSerializer
     http_method_names = ['get', 'post', 'patch', 'delete']
 
+    def get_permissions(self):
+        if self.action in ('manage_favorite', 'manage_shopping_cart', 'manage_shopping_cart', 'download_shopping_cart'):
+            return IsAuthenticated
+        return IsAuthorOrReadOnly
+
     def get_queryset(self):
         user = self.request.user
         queryset = Recipe.objects.prefetch_related(
@@ -116,7 +130,8 @@ class RecipeViewSet(viewsets.ModelViewSet):
             'short-link': request.build_absolute_uri(short_url),
         })
 
-    @action(detail=True, methods=['post', 'delete'], url_path='favorite')
+    @action(detail=True, methods=['post', 'delete'],
+            url_path='favorite')
     def manage_favorite(self, request, pk=None):
         recipe = get_object_or_404(Recipe, pk=pk)
         current_user = request.user
@@ -140,7 +155,8 @@ class RecipeViewSet(viewsets.ModelViewSet):
         return Response(
             data=serializer_recipe.data, status=status.HTTP_201_CREATED)
 
-    @action(detail=True, methods=['post', 'delete'], url_path='shopping_cart')
+    @action(detail=True, methods=['post', 'delete'],
+            url_path='shopping_cart')
     def manage_shopping_cart(self, request, pk=None):
         recipe = get_object_or_404(Recipe, pk=pk)
         current_user = request.user
@@ -164,7 +180,8 @@ class RecipeViewSet(viewsets.ModelViewSet):
         return Response(
             data=serializer_recipe.data, status=status.HTTP_201_CREATED)
 
-    @action(detail=False, methods=['get'], url_path='download_shopping_cart')
+    @action(detail=False, methods=['get'],
+            url_path='download_shopping_cart')
     def download_shopping_cart(self, request):
         current_user = request.user
         ingredients = (
