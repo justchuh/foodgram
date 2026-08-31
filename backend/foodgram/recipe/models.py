@@ -18,8 +18,10 @@ class User(AbstractUser):
         max_length=MAX_MAIL_LENGTH,
         unique=True,
     )
-    first_name = models.CharField("имя", max_length=150, blank=False)
-    last_name = models.CharField("фамилия", max_length=150, blank=False)
+    first_name = models.CharField(
+        "имя", max_length=150, blank=False, null=False)
+    last_name = models.CharField(
+        "фамилия", max_length=150, blank=False, null=False)
     avatar = models.ImageField("аватар", upload_to="avatars/",
                                null=True, blank=True)
     USERNAME_FIELD = 'email'
@@ -71,7 +73,8 @@ class RecipeIngredient(models.Model):
 
 
 class Recipe(models.Model):
-    author = models.ForeignKey(User, on_delete=models.CASCADE)
+    author = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='recipes')
     name = models.CharField(max_length=MAX_LENGTH_STRING)
     # нужно добавить картинку по умолчанию но потом
     image = models.ImageField(upload_to='recipes_image/')

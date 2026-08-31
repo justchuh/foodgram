@@ -1,18 +1,20 @@
 from django.db.models import Prefetch, Sum
+from django.contrib.auth import get_user_model
 from rest_framework.filters import SearchFilter
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from recipe.models import Favorite, Recipe, ShoppingCart, Tag, Ingredient, ShoppingCart, RecipeIngredient
-from api.serializers import RecipeSerializer, TagSerializer, IngredientSerializer
+from recipe.models import Favorite, Recipe, ShoppingCart, Tag, Ingredient, RecipeIngredient, Subscription
+from api.serializers import RecipeSerializer, TagSerializer, IngredientSerializer, AuthorSerializer
 from django.urls import reverse
 from django.shortcuts import get_object_or_404
 from django.views.generic import RedirectView
-from django.http import HttpResponse
 from djoser.views import UserViewSet as DjoserViewSet
 from .serializers import UserAvatarSerializer, RecipeShortSerializer
 from .csv_export import export_ingredients_to_csv
+
+User = get_user_model()
 
 
 class UserViewSet(DjoserViewSet):
@@ -31,6 +33,44 @@ class UserViewSet(DjoserViewSet):
         return Response(
             UserAvatarSerializer(user).data, status=status.HTTP_200_OK
         )
+
+    @action(detail=False, methods=['get', ], url_path='subscriptions')
+    def get_user_subscriptions(self, request):
+        current_user = request.user
+        authors = User.objects.filter(subscribers__user=current_user)
+        serializer_subscribers = AuthorSerializer(
+            authors,
+            many=True,
+            context={
+                'request': request,
+                'recipes_limit': request.query_params.get('recipes_limit', 3),
+            })
+        return Response(data=serializer_subscribers, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post', 'delete'], url_path='subscribe')
+    def manage_subscribe(self, request, pk=None):
+        author = get_object_or_404(User, pk=pk)
+        current_user = request.user
+
+        if request.method == 'DELETE':
+            deleted, _ = Subscription.objects.filter(
+                user=current_user, author=author
+            ).delete()
+            if deleted == 0:
+                return Response(status=status.HTTP_400_BAD_REQUEST)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        if current_user == author:
+            return Response(status=status.HTTP_400_BAD_REQUEST)
+        _, created = Subscription.objects.get_or_create(
+            user=current_user, author=author
+        )
+        if not created:
+            return Response(status=status.HTTP_400_BAD_REQUEST)
+
+        serializer_subscribe = AuthorSerializer(
+            author, context={'request': request})
+        return Response(
+            data=serializer_subscribe.data, status=status.HTTP_201_CREATED)
 
 
 class RecipeShortRedirectView(RedirectView):
@@ -73,7 +113,7 @@ class RecipeViewSet(viewsets.ModelViewSet):
         short_url = reverse('recipe_short_redirect', kwargs={
                             'short_code': recipe.short_code})
         return Response({
-            'short-link': request.bubild_absolute_uri(short_url),
+            'short-link': request.build_absolute_uri(short_url),
         })
 
     @action(detail=True, methods=['post', 'delete'], url_path='favorite')
@@ -135,16 +175,7 @@ class RecipeViewSet(viewsets.ModelViewSet):
             .order_by('ingredients__name')
         )
 
-        csv_string = export_ingredients_to_csv(ingredients)
-
-        response = HttpResponse(
-            '\ufeff' + csv_string,
-            content_type='text/csv; charset=utf-8'
-        )
-        response['Content-Disposition'] = (
-            'attachment; filename="shopping_cart.csv"'
-        )
-        return response
+        return export_ingredients_to_csv(ingredients)
 
 
 class TagViewSet(viewsets.ReadOnlyModelViewSet):

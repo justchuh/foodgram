@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
-from recipe.models import Recipe, Favorite, ShoppingCart, Tag, Ingredient
+from recipe.models import Recipe, Favorite, ShoppingCart, Tag, Ingredient, Subscription
 from recipe.constants import MAX_LENGTH_AVATARNAME
 import base64
 import uuid
@@ -25,12 +25,10 @@ class Base64ImageField(serializers.ImageField):
         if not value:
             return None
 
-        # Если есть request - используем его
         request = self.context.get("request")
         if request:
             return request.build_absolute_uri(value.url)
 
-        # Если request нет - строим из настроек
         return value.url
 
 
@@ -102,7 +100,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
         return User.objects.create_user(**validated_data)
 
 
-class RecipeShortSerializer(serializers.ModelField):
+class RecipeShortSerializer(serializers.ModelSerializer):
     image = Base64ImageField()
 
     class Meta:
@@ -145,3 +143,19 @@ class RecipeSerializer(serializers.ModelSerializer):
         if request is None or request.user.is_anonymous:
             return False
         return obj.in_shopping_cart_of.exists()
+
+
+class AuthorSerializer(serializers.ModelSerializer):
+    is_subscribed = serializers.SerializerMethodField()
+    recipes = RecipeShortSerializer(many=True)
+
+    class Meta:
+        model = User
+        fields = ('email', 'id', 'username', 'first_name',
+                  'last_name', 'is_subscribed', 'recipes')
+
+    def get_is_subscribed(self, obj):
+        request = self.context.get("request")
+        if request is None or request.user.is_anonymous:
+            return False
+        return Subscription.objects.filter(user=request.user, author=obj).exists()

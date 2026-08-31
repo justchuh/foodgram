@@ -1,18 +1,16 @@
 import csv
 
+from django.http import HttpResponse
+
 
 def export_ingredients_to_csv(aggregated):
-    """Собирает CSV-строку со списком ингредиентов.
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = (
+        'attachment; filename="shopping_cart.csv"'
+    )
+    response.write('\ufeff')  
 
-    Возвращает готовое содержимое CSV-файла (str), а не HttpResponse.
-    Принимает QuerySet из RecipeIngredient.objects.values() +
-    annotate(total_amount=Sum('amount')).
-    """
-    import io
-
-    buffer = io.StringIO()
-    writer = csv.writer(buffer)
-
+    writer = csv.writer(response)
     writer.writerow(['Название', 'Единица измерения', 'Количество'])
 
     for row in aggregated:
@@ -21,5 +19,5 @@ def export_ingredients_to_csv(aggregated):
             row['ingredients__measurement_unit'],
             row['total_amount'],
         ])
-
-    return buffer.getvalue()
+    return response
+ 
