@@ -244,15 +244,36 @@ class RecipeSerializer(serializers.ModelSerializer):
 
 class AuthorSerializer(serializers.ModelSerializer):
     is_subscribed = serializers.SerializerMethodField()
-    recipes = RecipeShortSerializer(many=True)
+    recipes_count = serializers.SerializerMethodField()
+    avatar = Base64ImageField(read_only=True)
+    recipes = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ('email', 'id', 'username', 'first_name',
-                  'last_name', 'is_subscribed', 'recipes')
+                  'last_name', 'is_subscribed', 'recipes',
+                  'recipes_count', 'avatar')
 
     def get_is_subscribed(self, obj):
         request = self.context.get("request")
         if request is None or request.user.is_anonymous:
             return False
         return Subscription.objects.filter(user=request.user, author=obj).exists()
+
+    def get_recipes_count(self, obj):
+        return obj.recipes.count()
+
+    def get_recipes(self, obj):
+        request = self.context.get("request")
+        recipes = obj.recipes.all()
+        limit = self.context.get('recipes_limit')
+        if limit:
+            try:
+                recipes = recipes[:int(limit)]
+            except (TypeError, ValueError):
+                pass
+        return RecipeShortSerializer(
+            recipes,
+            many=True,
+            context=self.context,
+        ).data

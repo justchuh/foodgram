@@ -1,6 +1,5 @@
 from django.db.models import Prefetch, Sum
 from django.contrib.auth import get_user_model
-from rest_framework.filters import SearchFilter
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -219,5 +218,11 @@ class TagViewSet(viewsets.ReadOnlyModelViewSet):
 class IngredientsViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Ingredient.objects.all()
     serializer_class = IngredientSerializer
-    filter_backends = [SearchFilter, ]
     search_fields = ['^name', ]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        name = self.request.query_params.get('name', '')
+        if name:
+            return queryset.filter(name__istartswith=name)
+        return queryset
