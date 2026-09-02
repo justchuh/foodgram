@@ -6,7 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from recipe.models import Favorite, Recipe, ShoppingCart, Tag, Ingredient, RecipeIngredient, Subscription
-from api.serializers import RecipeSerializer, TagSerializer, IngredientSerializer, AuthorSerializer
+from api.serializers import RecipeSerializer, TagSerializer, IngredientSerializer, AuthorSerializer, RecipeCreateSerializer
 from django.urls import reverse
 from django.shortcuts import get_object_or_404
 from django.views.generic import RedirectView
@@ -37,7 +37,8 @@ class UserViewSet(DjoserViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(
-            UserAvatarSerializer(user).data, status=status.HTTP_200_OK
+            UserAvatarSerializer(
+                user, context={'request': request}).data, status=status.HTTP_200_OK
         )
 
     @action(detail=False, methods=['get', ],
@@ -103,6 +104,11 @@ class RecipeViewSet(viewsets.ModelViewSet):
     http_method_names = ['get', 'post', 'patch', 'delete']
     filter_backends = [DjangoFilterBackend, ]
     filterset_class = RecipeFilter
+
+    def get_serializer_class(self):
+        if self.action in ('create', 'update', 'partial_update'):
+            return RecipeCreateSerializer
+        return RecipeSerializer
 
     def get_permissions(self):
         if self.action in ('manage_favorite', 'manage_shopping_cart', 'download_shopping_cart'):

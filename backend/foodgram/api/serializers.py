@@ -1,7 +1,10 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
-from recipe.models import Recipe, Favorite, ShoppingCart, Tag, Ingredient, Subscription
+from recipe.models import (
+    Recipe, Favorite, ShoppingCart, Tag, Ingredient,
+    RecipeIngredient, Subscription,
+)
 from recipe.constants import MAX_LENGTH_AVATARNAME
 import base64
 import uuid
@@ -48,10 +51,30 @@ class TagSerializer(serializers.ModelSerializer):
 
 
 class IngredientSerializer(serializers.ModelSerializer):
+    """Сериализатор одиночного ингредиента (для /api/ingredients/)."""
 
     class Meta:
         model = Ingredient
         fields = ("id", "name", "measurement_unit")
+
+
+class IngredientInRecipeSerializer(serializers.ModelSerializer):
+    """Ингредиент внутри рецепта: базовые поля + amount.
+
+    Работает на through-модели RecipeIngredient, поэтому amount
+    доступен как обычное поле, а name/measurement_unit берутся
+    из связанного объекта Ingredient.
+    """
+    id = serializers.IntegerField(
+        source="ingredients.id", read_only=True)
+    name = serializers.CharField(
+        source="ingredients.name", read_only=True)
+    measurement_unit = serializers.CharField(
+        source="ingredients.measurement_unit", read_only=True)
+
+    class Meta:
+        model = RecipeIngredient
+        fields = ("id", "name", "measurement_unit", "amount")
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -110,13 +133,82 @@ class RecipeShortSerializer(serializers.ModelSerializer):
         )
 
 
+class RecipeIngredientWriteSerializer(serializers.Serializer):
+    id = serializers.PrimaryKeyRelatedField(
+        queryset=Ingredient.objects.all()
+    )
+    amount = serializers.IntegerField(min_value=1)
+
+    def to_internal_value(self, data):
+        ret = super().to_internal_value(data)
+        ret['ingredients'] = ret.pop('id')
+        return ret
+
+
+class IngredientInRecipeSerializer(serializers.ModelSerializer):
+    id = serializers.IntegerField(source="ingredients.id", read_only=True)
+    name = serializers.CharField(source="ingredients.name", read_only=True)
+    measurement_unit = serializers.CharField(
+        source="ingredients.measurement_unit", read_only=True)
+
+    class Meta:
+        model = RecipeIngredient
+        fields = ("id", "name", "measurement_unit", "amount")
+
+
+class RecipeCreateSerializer(serializers.ModelSerializer):
+    image = Base64ImageField()
+    ingredients = RecipeIngredientWriteSerializer(
+        many=True, allow_empty=False
+    )
+    tags = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=Tag.objects.all(), allow_empty=False
+    )
+
+    class Meta:
+        model = Recipe
+        fields = ('id', 'ingredients', 'tags', 'image',
+                  'name', 'text', 'cooking_time', 'author')
+        read_only_fields = ('id', 'author')
+
+    def create(self, validated_data):
+        ingredients = validated_data.pop('ingredients')
+        tags = validated_data.pop('tags')
+        recipe = Recipe.objects.create(**validated_data)
+        recipe.tags.set(tags)
+        RecipeIngredient.objects.bulk_create([
+            RecipeIngredient(recipe=recipe, **item) for item in ingredients
+        ])
+        return recipe
+
+    def update(self, instance, validated_data):
+        ingredients = validated_data.pop('ingredients', None)
+        tags = validated_data.pop('tags', None)
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+
+        if tags is not None:
+            instance.tags.set(tags)
+        if ingredients is not None:
+            instance.recipe_ingredients.all().delete()
+            RecipeIngredient.objects.bulk_create([
+                RecipeIngredient(
+                    recipe=instance, **item) for item in ingredients
+            ])
+        return instance
+
+
 class RecipeSerializer(serializers.ModelSerializer):
     image = Base64ImageField()
     tags = TagSerializer(many=True)
-    ingredients = IngredientSerializer(many=True)
+    ingredients = IngredientInRecipeSerializer(
+        many=True, source="recipe_ingredients")
     is_favorited = serializers.SerializerMethodField()
     is_in_shopping_cart = serializers.SerializerMethodField()
     author = UserSerializer(many=False, read_only=True)
+    # amount = serializers.SerializerMethodField()
 
     class Meta:
         model = Recipe
@@ -133,6 +225,9 @@ class RecipeSerializer(serializers.ModelSerializer):
             "is_in_shopping_cart",
         )
         read_only_fields = ("id", "image", "author")
+
+    # def get_amount(self, obj):
+    #     return obj.recipe_ingredients
 
     def get_is_favorited(self, obj):
         request = self.context.get("request")

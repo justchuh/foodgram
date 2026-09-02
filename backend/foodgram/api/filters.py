@@ -21,7 +21,7 @@ class RecipeFilter(FilterSet):
     def filter_is_favorited(self, queryset, name, value):
         request = self.request
         if request is None or request.user.is_anonymous:
-            return queryset.none() if value else queryset
+            return queryset
         if value:
             return queryset.filter(
                 favorited_by__user=request.user
