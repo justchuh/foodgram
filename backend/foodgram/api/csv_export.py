@@ -8,7 +8,7 @@ def export_ingredients_to_csv(aggregated):
     response['Content-Disposition'] = (
         'attachment; filename="shopping_cart.csv"'
     )
-    response.write('\ufeff')  
+    response.write('\ufeff')
 
     writer = csv.writer(response)
     writer.writerow(['Название', 'Единица измерения', 'Количество'])
@@ -20,4 +20,3 @@ def export_ingredients_to_csv(aggregated):
             row['total_amount'],
         ])
     return response
- 

@@ -1,15 +1,15 @@
-from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
-from django.db import IntegrityError, transaction
-from rest_framework import serializers
-from recipe.models import (
-    Recipe, Tag, Ingredient,
-    RecipeIngredient, Subscription,
-)
-from recipe.constants import MAX_LENGTH_AVATARNAME
 import base64
 import uuid
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 from django.core.files.base import ContentFile
+from django.db import IntegrityError, transaction
+from rest_framework import serializers
+
+from recipe.constants import MAX_LENGTH_AVATARNAME
+from recipe.models import (Ingredient, Recipe, RecipeIngredient, Subscription,
+                           Tag)
 
 User = get_user_model()
 
@@ -52,7 +52,6 @@ class TagSerializer(serializers.ModelSerializer):
 
 
 class IngredientSerializer(serializers.ModelSerializer):
-    """Сериализатор одиночного ингредиента (для /api/ingredients/)."""
 
     class Meta:
         model = Ingredient
@@ -60,12 +59,7 @@ class IngredientSerializer(serializers.ModelSerializer):
 
 
 class IngredientInRecipeSerializer(serializers.ModelSerializer):
-    """Ингредиент внутри рецепта: базовые поля + amount.
 
-    Работает на through-модели RecipeIngredient, поэтому amount
-    доступен как обычное поле, а name/measurement_unit берутся
-    из связанного объекта Ingredient.
-    """
     id = serializers.IntegerField(
         source="ingredients.id", read_only=True)
     name = serializers.CharField(
@@ -79,7 +73,6 @@ class IngredientInRecipeSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
-    """Сериализатор для отдачи данных пользователя."""
 
     avatar = Base64ImageField()
     is_subscribed = serializers.SerializerMethodField()
@@ -105,7 +98,6 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
-    """Регистрация: email, username, пароль, имя, фамилия."""
 
     password = serializers.CharField(
         write_only=True,
@@ -156,17 +148,6 @@ class RecipeIngredientWriteSerializer(serializers.Serializer):
         return ret
 
 
-# class IngredientInRecipeSerializer(serializers.ModelSerializer):
-#     id = serializers.IntegerField(source="ingredients.id", read_only=True)
-#     name = serializers.CharField(source="ingredients.name", read_only=True)
-#     measurement_unit = serializers.CharField(
-#         source="ingredients.measurement_unit", read_only=True)
-
-#     class Meta:
-#         model = RecipeIngredient
-#         fields = ("id", "name", "measurement_unit", "amount")
-
-
 class RecipeCreateSerializer(serializers.ModelSerializer):
     image = Base64ImageField()
     ingredients = RecipeIngredientWriteSerializer(
@@ -183,7 +164,6 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'author')
 
     def validate(self, attrs):
-        # На PATCH/PUT поля ingredients и tags обязательны.
         if self.instance is not None:
             if 'ingredients' not in attrs:
                 raise serializers.ValidationError(
@@ -219,7 +199,6 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
         return recipe
 
     def to_representation(self, instance):
-        # Ответ создания/обновления должен быть полной структурой RecipeList.
         return RecipeSerializer(instance, context=self.context).data
 
     def update(self, instance, validated_data):
@@ -253,7 +232,6 @@ class RecipeSerializer(serializers.ModelSerializer):
     is_favorited = serializers.SerializerMethodField()
     is_in_shopping_cart = serializers.SerializerMethodField()
     author = UserSerializer(many=False, read_only=True)
-    # amount = serializers.SerializerMethodField()
 
     class Meta:
         model = Recipe
@@ -270,9 +248,6 @@ class RecipeSerializer(serializers.ModelSerializer):
             "is_in_shopping_cart",
         )
         read_only_fields = ("id", "image", "author")
-
-    # def get_amount(self, obj):
-    #     return obj.recipe_ingredients
 
     def get_is_favorited(self, obj):
         request = self.context.get("request")
@@ -310,7 +285,6 @@ class AuthorSerializer(serializers.ModelSerializer):
         return obj.recipes.count()
 
     def get_recipes(self, obj):
-        # request = self.context.get("request")
         recipes = obj.recipes.all()
         limit = self.context.get('recipes_limit')
         if limit:

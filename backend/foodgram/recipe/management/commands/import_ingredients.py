@@ -5,13 +5,11 @@ from django.core.management.base import BaseCommand, CommandError
 
 from recipe.models import Ingredient
 
-# Корень проекта (содержит папку data/ и backend/).
 PROJECT_ROOT = Path(__file__).resolve().parents[5]
 DEFAULT_CSV = PROJECT_ROOT / "data" / "ingredients.csv"
 
 
 class Command(BaseCommand):
-    """Импорт ингредиентов из CSV-файла формата: название,единица_измерения."""
 
     help = (
         "Импортирует ингредиенты из CSV-файла "
@@ -31,7 +29,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--update",
             action="store_true",
-            help="Обновлять единицу измерения у уже существующих ингредиентов.",
+            help="Обновлять ед. измерения у уже существующих ингредиентов.",
         )
 
     def handle(self, *args, **options):
@@ -48,13 +46,11 @@ class Command(BaseCommand):
 
         names = [name for name, _ in rows]
 
-        # Один запрос на все уже существующие ингредиенты.
         existing = {
             ingredient.name: ingredient
             for ingredient in Ingredient.objects.filter(name__in=names)
         }
 
-        # Создаём только отсутствующие.
         new_items = [
             Ingredient(name=name, measurement_unit=unit)
             for name, unit in rows
@@ -67,8 +63,6 @@ class Command(BaseCommand):
                     new_items, ignore_conflicts=True
                 )
             )
-
-        # Обновляем единицы измерения у существующих (только при --update).
         updated_count = 0
         if update_units:
             to_update = []
@@ -98,15 +92,14 @@ class Command(BaseCommand):
 
     @staticmethod
     def _read_rows(csv_path: Path):
-        """Читает пары (name, measurement_unit), отбрасывая пустые строки."""
         rows = []
         try:
-            # utf-8-sig автоматически убирает BOM, если он есть.
             with open(csv_path, encoding="utf-8-sig", newline="") as f:
                 for line_no, row in enumerate(csv.reader(f), start=1):
                     if not row or not any(cell.strip() for cell in row):
                         continue
-                    if len(row) < 2 or not row[0].strip() or not row[1].strip():
+                    if (len(row) < 2 or not row[0].strip()
+                            or not row[1].strip()):
                         raise CommandError(
                             f"Строка {line_no} некорректна: "
                             f"ожидается 2 колонки, получено {len(row)}: {row}"

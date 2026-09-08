@@ -1,7 +1,8 @@
 from django.urls import include, path, re_path
 from rest_framework.routers import DefaultRouter
-from .views import (RecipeViewSet, RecipeShortRedirectView,
-                    TagViewSet, UserViewSet, IngredientsViewSet)
+
+from .views import (IngredientsViewSet, RecipeShortRedirectView, RecipeViewSet,
+                    TagViewSet, UserViewSet)
 
 router = DefaultRouter()
 router.register("users", UserViewSet, basename="users")

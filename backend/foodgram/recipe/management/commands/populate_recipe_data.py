@@ -86,7 +86,8 @@ class Command(BaseCommand):
     def _get_or_create_tags(self):
         tag_map = {}
         for name, slug in TAGS:
-            tag, created = Tag.objects.get_or_create(slug=slug, defaults={"name": name})
+            tag, created = Tag.objects.get_or_create(
+                slug=slug, defaults={"name": name})
             if created:
                 self.stdout.write(f"Создан тег: {name} ({slug})\n")
             tag_map[slug] = tag
@@ -105,10 +106,12 @@ class Command(BaseCommand):
                 )
                 self.stdout.write(f"Создан рецепт: {spec['name']}\n")
             else:
-                self.stdout.write(f"Рецепт уже есть, пропускаю: {spec['name']}\n")
+                self.stdout.write(
+                    f"Рецепт уже есть, пропускаю: {spec['name']}\n")
 
             recipe.tags.set(
-                [tag_map[slug] for slug in spec["tag_slugs"] if slug in tag_map]
+                [tag_map[slug]
+                 for slug in spec["tag_slugs"] if slug in tag_map]
             )
 
             self._attach_ingredients(recipe, spec["ingredients"])

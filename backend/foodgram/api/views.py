@@ -1,22 +1,26 @@
-from django.db.models import Prefetch, Sum
 from django.contrib.auth import get_user_model
-from rest_framework import viewsets, status
-from rest_framework.decorators import action
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
-from recipe.models import Favorite, Recipe, ShoppingCart, Tag, Ingredient, RecipeIngredient, Subscription
-from api.serializers import RecipeSerializer, TagSerializer, IngredientSerializer, AuthorSerializer, RecipeCreateSerializer
-from django.urls import reverse
+from django.db.models import Prefetch, Sum
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.views.generic import RedirectView
-from djoser.views import UserViewSet as DjoserViewSet
-from .serializers import UserAvatarSerializer, RecipeShortSerializer
-from .permissions import IsAuthorOrReadOnly
-from .csv_export import export_ingredients_to_csv
-from .paginations import LimitPageNumberPaginations
 from django_filters.rest_framework import DjangoFilterBackend
-from .filters import RecipeFilter
+from djoser.views import UserViewSet as DjoserViewSet
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
+from api.serializers import (AuthorSerializer, IngredientSerializer,
+                             RecipeCreateSerializer, RecipeSerializer,
+                             TagSerializer)
+from recipe.models import (Favorite, Ingredient, Recipe, RecipeIngredient,
+                           ShoppingCart, Subscription, Tag)
+
+from .csv_export import export_ingredients_to_csv
+from .filters import RecipeFilter
+from .paginations import LimitPageNumberPaginations
+from .permissions import IsAuthorOrReadOnly
+from .serializers import RecipeShortSerializer, UserAvatarSerializer
 
 User = get_user_model()
 
@@ -50,7 +54,8 @@ class UserViewSet(DjoserViewSet):
         serializer.save()
         return Response(
             UserAvatarSerializer(
-                user, context={'request': request}).data, status=status.HTTP_200_OK
+                user, context={'request': request}).data,
+            status=status.HTTP_200_OK
         )
 
     @action(detail=False, methods=['get', ],
@@ -139,7 +144,8 @@ class RecipeViewSet(viewsets.ModelViewSet):
         return RecipeSerializer
 
     def get_permissions(self):
-        if self.action in ('manage_favorite', 'manage_shopping_cart', 'download_shopping_cart'):
+        if self.action in ('manage_favorite', 'manage_shopping_cart',
+                           'download_shopping_cart'):
             return [IsAuthenticated(), ]
         return [IsAuthorOrReadOnly(), ]
 

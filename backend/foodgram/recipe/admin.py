@@ -1,14 +1,7 @@
 from django.contrib import admin
-from .models import (
-    User,
-    Tag,
-    Ingredient,
-    RecipeIngredient,
-    Recipe,
-    Favorite,
-    ShoppingCart,
-    Subscription
-)
+
+from .models import (Favorite, Ingredient, Recipe, RecipeIngredient,
+                     ShoppingCart, Subscription, Tag, User)
 
 
 @admin.register(User)
