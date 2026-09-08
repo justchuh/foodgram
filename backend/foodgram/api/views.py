@@ -64,8 +64,8 @@ class UserViewSet(DjoserViewSet):
     @action(detail=True, methods=['post', 'delete'],
             url_path='subscribe',
             permission_classes=[IsAuthenticated, ])
-    def manage_subscribe(self, request, pk=None):
-        author = get_object_or_404(User, pk=pk)
+    def manage_subscribe(self, request, id=None):
+        author = get_object_or_404(User, pk=id)
         current_user = request.user
 
         if request.method == 'DELETE':

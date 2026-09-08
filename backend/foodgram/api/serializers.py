@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from recipe.models import (
-    Recipe, Favorite, ShoppingCart, Tag, Ingredient,
+    Recipe, Tag, Ingredient,
     RecipeIngredient, Subscription,
 )
 from recipe.constants import MAX_LENGTH_AVATARNAME
@@ -81,6 +81,7 @@ class UserSerializer(serializers.ModelSerializer):
     """Сериализатор для отдачи данных пользователя."""
 
     avatar = Base64ImageField()
+    is_subscribed = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -91,7 +92,15 @@ class UserSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "avatar",
+            "is_subscribed",
         )
+
+    def get_is_subscribed(self, obj):
+        request = self.context.get("request")
+        if request is None or request.user.is_anonymous:
+            return False
+        return Subscription.objects.filter(
+            user=request.user, author=obj).exists()
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
@@ -105,6 +114,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = (
+            "id",
             "email",
             "username",
             "first_name",
@@ -145,15 +155,15 @@ class RecipeIngredientWriteSerializer(serializers.Serializer):
         return ret
 
 
-class IngredientInRecipeSerializer(serializers.ModelSerializer):
-    id = serializers.IntegerField(source="ingredients.id", read_only=True)
-    name = serializers.CharField(source="ingredients.name", read_only=True)
-    measurement_unit = serializers.CharField(
-        source="ingredients.measurement_unit", read_only=True)
+# class IngredientInRecipeSerializer(serializers.ModelSerializer):
+#     id = serializers.IntegerField(source="ingredients.id", read_only=True)
+#     name = serializers.CharField(source="ingredients.name", read_only=True)
+#     measurement_unit = serializers.CharField(
+#         source="ingredients.measurement_unit", read_only=True)
 
-    class Meta:
-        model = RecipeIngredient
-        fields = ("id", "name", "measurement_unit", "amount")
+#     class Meta:
+#         model = RecipeIngredient
+#         fields = ("id", "name", "measurement_unit", "amount")
 
 
 class RecipeCreateSerializer(serializers.ModelSerializer):
@@ -258,13 +268,14 @@ class AuthorSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         if request is None or request.user.is_anonymous:
             return False
-        return Subscription.objects.filter(user=request.user, author=obj).exists()
+        return Subscription.objects.filter(
+            user=request.user, author=obj).exists()
 
     def get_recipes_count(self, obj):
         return obj.recipes.count()
 
     def get_recipes(self, obj):
-        request = self.context.get("request")
+        # request = self.context.get("request")
         recipes = obj.recipes.all()
         limit = self.context.get('recipes_limit')
         if limit:
