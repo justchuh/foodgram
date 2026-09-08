@@ -11,17 +11,24 @@ from django.shortcuts import get_object_or_404
 from django.views.generic import RedirectView
 from djoser.views import UserViewSet as DjoserViewSet
 from .serializers import UserAvatarSerializer, RecipeShortSerializer
-from rest_framework.permissions import IsAdminUser, IsAuthenticatedOrReadOnly
 from .permissions import IsAuthorOrReadOnly
 from .csv_export import export_ingredients_to_csv
 from .paginations import LimitPageNumberPaginations
 from django_filters.rest_framework import DjangoFilterBackend
 from .filters import RecipeFilter
+
+
 User = get_user_model()
 
 
 class UserViewSet(DjoserViewSet):
     pagination_class = LimitPageNumberPaginations
+
+    def get_permissions(self):
+        permissions = super().get_permissions()
+        if self.action == "me":
+            return [IsAuthenticated()]
+        return permissions
 
     @action(detail=False, methods=['put', 'delete'], url_path='me/avatar',
             permission_classes=[IsAuthenticated, ])
@@ -30,6 +37,12 @@ class UserViewSet(DjoserViewSet):
         if request.method == "DELETE":
             user.avatar.delete(save=True)
             return Response(status=status.HTTP_204_NO_CONTENT)
+
+        if "avatar" not in request.data:
+            return Response(
+                {"avatar": "Обязательное поле."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         serializer = UserAvatarSerializer(
             user, data=request.data, partial=True)
@@ -48,6 +61,12 @@ class UserViewSet(DjoserViewSet):
         authors = User.objects.filter(
             subscribers__user=current_user).order_by('id').distinct()
 
+        recipes_limit = request.query_params.get('recipes_limit')
+        try:
+            recipes_limit = int(recipes_limit) if recipes_limit else None
+        except (TypeError, ValueError):
+            recipes_limit = None
+
         paginator = LimitPageNumberPaginations()
         page = paginator.paginate_queryset(authors, request)
 
@@ -56,7 +75,7 @@ class UserViewSet(DjoserViewSet):
             many=True,
             context={
                 'request': request,
-                'recipes_limit': request.query_params.get('recipes_limit', 3),
+                'recipes_limit': recipes_limit,
             })
         return paginator.get_paginated_response(
             serializer_subscribers.data)
@@ -83,8 +102,18 @@ class UserViewSet(DjoserViewSet):
         if not created:
             return Response(status=status.HTTP_400_BAD_REQUEST)
 
+        recipes_limit = request.query_params.get('recipes_limit')
+        try:
+            recipes_limit = int(recipes_limit) if recipes_limit else None
+        except (TypeError, ValueError):
+            recipes_limit = None
+
         serializer_subscribe = AuthorSerializer(
-            author, context={'request': request})
+            author,
+            context={
+                'request': request,
+                'recipes_limit': recipes_limit,
+            })
         return Response(
             data=serializer_subscribe.data, status=status.HTTP_201_CREATED)
 
@@ -178,14 +207,14 @@ class RecipeViewSet(viewsets.ModelViewSet):
 
         if request.method == 'DELETE':
             deleted, _ = ShoppingCart.objects.filter(
-                user=current_user, recipe=recipe
+                user=current_user, recipes=recipe
             ).delete()
             if deleted == 0:
                 return Response(status=status.HTTP_400_BAD_REQUEST)
             return Response(status=status.HTTP_204_NO_CONTENT)
 
         _, created = ShoppingCart.objects.get_or_create(
-            user=current_user, recipe=recipe
+            user=current_user, recipes=recipe
         )
         if not created:
             return Response(status=status.HTTP_400_BAD_REQUEST)

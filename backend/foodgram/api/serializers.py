@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from django.db import IntegrityError, transaction
 from rest_framework import serializers
 from recipe.models import (
     Recipe, Tag, Ingredient,
@@ -181,6 +182,32 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
                   'name', 'text', 'cooking_time', 'author')
         read_only_fields = ('id', 'author')
 
+    def validate(self, attrs):
+        # На PATCH/PUT поля ingredients и tags обязательны.
+        if self.instance is not None:
+            if 'ingredients' not in attrs:
+                raise serializers.ValidationError(
+                    {"ingredients": "Обязательное поле."}
+                )
+            if 'tags' not in attrs:
+                raise serializers.ValidationError(
+                    {"tags": "Обязательное поле."}
+                )
+
+        ingredients = attrs.get('ingredients', [])
+        tags = attrs.get('tags', [])
+
+        ingredient_ids = [item["ingredients"].pk for item in ingredients]
+        if len(ingredient_ids) != len(set(ingredient_ids)):
+            raise serializers.ValidationError(
+                {"ingredients": "Ингредиенты не должны повторяться."}
+            )
+        if len(tags) != len({tag.id for tag in tags}):
+            raise serializers.ValidationError(
+                {"tags": "Теги не должны повторяться."}
+            )
+        return attrs
+
     def create(self, validated_data):
         ingredients = validated_data.pop('ingredients')
         tags = validated_data.pop('tags')
@@ -191,22 +218,30 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
         ])
         return recipe
 
+    def to_representation(self, instance):
+        # Ответ создания/обновления должен быть полной структурой RecipeList.
+        return RecipeSerializer(instance, context=self.context).data
+
     def update(self, instance, validated_data):
-        ingredients = validated_data.pop('ingredients', None)
+        ingredients = validated_data.pop('ingredients')
         tags = validated_data.pop('tags', None)
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
-        instance.save()
-
-        if tags is not None:
-            instance.tags.set(tags)
-        if ingredients is not None:
-            instance.recipe_ingredients.all().delete()
-            RecipeIngredient.objects.bulk_create([
-                RecipeIngredient(
-                    recipe=instance, **item) for item in ingredients
-            ])
+        try:
+            with transaction.atomic():
+                instance.save()
+                if tags is not None:
+                    instance.tags.set(tags)
+                instance.recipe_ingredients.all().delete()
+                RecipeIngredient.objects.bulk_create([
+                    RecipeIngredient(
+                        recipe=instance, **item) for item in ingredients
+                ])
+        except IntegrityError:
+            raise serializers.ValidationError(
+                {"ingredients": "Ингредиенты не должны повторяться."}
+            )
         return instance
 
 
@@ -243,13 +278,13 @@ class RecipeSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         if request is None or request.user.is_anonymous:
             return False
-        return obj.favorited_by.exists()
+        return obj.favorited_by.filter(user=request.user).exists()
 
     def get_is_in_shopping_cart(self, obj):
         request = self.context.get("request")
         if request is None or request.user.is_anonymous:
             return False
-        return obj.in_shopping_cart_of.exists()
+        return obj.in_shopping_cart_of.filter(user=request.user).exists()
 
 
 class AuthorSerializer(serializers.ModelSerializer):
