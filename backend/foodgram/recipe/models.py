@@ -1,19 +1,31 @@
-from django.db import models
+import uuid
+
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
-from .constants import MAX_LENGTH_STRING, MAX_LENGTH_TEXT, MAX_LENGTH_SLUG, MAX_MAIL_LENGTH
+from django.db import models
+
+from .constants import (MAX_LENGTH_INGREDIENT_NAME, MAX_LENGTH_MAIL_LENGTH,
+                        MAX_LENGTH_MEASUREMENT_UNIT, MAX_LENGTH_NAME,
+                        MAX_LENGTH_NAME_TAG, MAX_LENGTH_RECIPE_NAME,
+                        MAX_LENGTH_SHORT_LINK, MAX_LENGTH_SLUG_TAG,
+                        MAX_LENGTH_TEXT)
 
 
 class User(AbstractUser):
     email = models.EmailField(
         "почта",
-        max_length=MAX_MAIL_LENGTH,
+        max_length=MAX_LENGTH_MAIL_LENGTH,
         unique=True,
     )
-    first_name = models.CharField("имя", max_length=150, blank=False)
-    last_name = models.CharField("фамилия", max_length=150, blank=False)
+    first_name = models.CharField(
+        "имя", max_length=MAX_LENGTH_NAME)
+    last_name = models.CharField(
+        "фамилия", max_length=MAX_LENGTH_NAME)
     avatar = models.ImageField("аватар", upload_to="avatars/",
                                null=True, blank=True)
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['username', 'first_name', 'last_name']
 
     class Meta:
         verbose_name = "Пользователь"
@@ -21,8 +33,8 @@ class User(AbstractUser):
 
 
 class Tag(models.Model):
-    name = models.CharField(max_length=MAX_LENGTH_SLUG, unique=True)
-    slug = models.SlugField(max_length=MAX_LENGTH_SLUG, unique=True)
+    name = models.CharField(max_length=MAX_LENGTH_NAME_TAG, unique=True)
+    slug = models.SlugField(max_length=MAX_LENGTH_SLUG_TAG, unique=True)
 
     class Meta:
         verbose_name = "Тег"
@@ -30,8 +42,8 @@ class Tag(models.Model):
 
 
 class Ingredient(models.Model):
-    name = models.CharField(max_length=MAX_LENGTH_STRING, unique=True)
-    measurement_unit = models.CharField(max_length=MAX_LENGTH_STRING)
+    name = models.CharField(max_length=MAX_LENGTH_INGREDIENT_NAME, unique=True)
+    measurement_unit = models.CharField(max_length=MAX_LENGTH_MEASUREMENT_UNIT)
 
     class Meta:
         verbose_name = "Ингредиент"
@@ -43,7 +55,7 @@ class RecipeIngredient(models.Model):
         "Recipe", on_delete=models.CASCADE,
         related_name="recipe_ingredients",
     )
-    ingredient = models.ForeignKey(
+    ingredients = models.ForeignKey(
         Ingredient, on_delete=models.CASCADE,
         related_name="recipe_ingredients",
     )
@@ -54,28 +66,38 @@ class RecipeIngredient(models.Model):
         verbose_name_plural = "ингредиенты в рецепте"
         constraints = [
             models.UniqueConstraint(
-                fields=["recipe", "ingredient"],
+                fields=["recipe", "ingredients"],
                 name="unique_recipe_ingredient",
             ),
         ]
 
 
 class Recipe(models.Model):
-    author = models.ForeignKey(User, on_delete=models.CASCADE)
-    name = models.CharField(max_length=MAX_LENGTH_STRING)
-    # нужно добавить картинку по умолчанию но потом
-    image = models.ImageField()
+    author = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='recipes')
+    name = models.CharField(max_length=MAX_LENGTH_RECIPE_NAME)
+    image = models.ImageField(upload_to='recipes_image/')
     text = models.TextField(max_length=MAX_LENGTH_TEXT)
     cooking_time = models.PositiveIntegerField(
         validators=[MinValueValidator(1)]
     )
-    tags = models.ManyToManyField(Tag)
-    ingredient = models.ManyToManyField(
+    tags = models.ManyToManyField(Tag, related_name='recipes')
+    ingredients = models.ManyToManyField(
         Ingredient, through=RecipeIngredient, related_name='recipes')
+    short_code = models.CharField(
+        max_length=MAX_LENGTH_SHORT_LINK, unique=True, blank=True)
 
     class Meta:
         verbose_name = "Рецепт"
         verbose_name_plural = "рецепты"
+
+    def save(self, *args, **kwargs):
+        if not self.short_code:
+            code = uuid.uuid4().hex[:8]
+            while Recipe.objects.filter(short_code=code).exists():
+                code = uuid.uuid4().hex[:8]
+            self.short_code = code
+        super().save(*args, **kwargs)
 
 
 class Favorite(models.Model):
@@ -148,5 +170,4 @@ class Subscription(models.Model):
 
     def clean(self):
         if self.user_id == self.author_id:
-            from django.core.exceptions import ValidationError
             raise ValidationError("Нельзя подписаться на самого себя.")
