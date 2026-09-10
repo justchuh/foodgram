@@ -1,3 +1,6 @@
+from api.serializers import (AuthorSerializer, IngredientSerializer,
+                             RecipeCreateSerializer, RecipeSerializer,
+                             TagSerializer)
 from django.contrib.auth import get_user_model
 from django.db.models import Prefetch, Sum
 from django.shortcuts import get_object_or_404
@@ -5,16 +8,12 @@ from django.urls import reverse
 from django.views.generic import RedirectView
 from django_filters.rest_framework import DjangoFilterBackend
 from djoser.views import UserViewSet as DjoserViewSet
+from recipe.models import (Favorite, Ingredient, Recipe, RecipeIngredient,
+                           ShoppingCart, Subscription, Tag)
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-
-from api.serializers import (AuthorSerializer, IngredientSerializer,
-                             RecipeCreateSerializer, RecipeSerializer,
-                             TagSerializer)
-from recipe.models import (Favorite, Ingredient, Recipe, RecipeIngredient,
-                           ShoppingCart, Subscription, Tag)
 
 from .csv_export import export_ingredients_to_csv
 from .filters import RecipeFilter
