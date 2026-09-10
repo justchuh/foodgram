@@ -5,11 +5,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
-from rest_framework import serializers
-
 from recipe.constants import MAX_LENGTH_AVATARNAME
 from recipe.models import (Ingredient, Recipe, RecipeIngredient, Subscription,
                            Tag)
+from rest_framework import serializers
 
 User = get_user_model()
 

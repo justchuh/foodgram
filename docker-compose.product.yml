@@ -1,0 +1,65 @@
+# Продакшен-деплой Foodgram: используются ГОТОВЫЕ образы с Docker Hub,
+# собранные CI (GitHub Actions). Сборка из исходников не выполняется.
+#
+# Требования к окружению на сервере:
+#   1. Файл .env в той же папке, что и этот компоуз
+#      (DOCKER_USERNAME, SECRET_KEY, DEBUG, ALLOWED_HOSTS,
+#       CSRF_TRUSTED_ORIGINS, POSTGRES_DB, POSTGRES_USER,
+#       POSTGRES_PASSWORD, DB_HOST, DB_PORT).
+#   2. Перед запуском: docker compose -f docker-compose.product.yml pull
+#
+# Запуск: docker compose -f docker-compose.product.yml up -d
+
+services:
+
+  db:
+    image: postgres:16-alpine
+    container_name: foodgram-db
+    env_file: .env
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  foodgram_backend:
+    image: justchuh/foodgram_backend:latest
+    container_name: foodgram-backend
+    env_file: .env
+    depends_on:
+      - db
+    volumes:
+      - static:/app/static
+      - media:/app/media
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             python manage.py import_ingredients &&
+             python manage.py populate_recipe_data &&
+             gunicorn --bind 0.0.0.0:8000 foodgram.wsgi"
+    restart: unless-stopped
+
+  frontend:
+    image: justchuh/foodgram_frontend:latest
+    container_name: foodgram-front
+    volumes:
+      - frontend_build:/app/result_build/
+    restart: "no"
+
+  nginx:
+    image: justchuh/foodgram_gateway:latest
+    container_name: foodgram-proxy
+    depends_on:
+      - foodgram_backend
+      - frontend
+    ports:
+      - "80:80"
+    volumes:
+      - frontend_build:/usr/share/nginx/html/
+      - static:/var/html/static/
+      - media:/var/html/media/
+    restart: unless-stopped
+
+volumes:
+  pg_data:
+  static:
+  media:
+  frontend_build:

@@ -1,9 +1,18 @@
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
-
+from PIL import Image, ImageDraw
 from recipe.models import Ingredient, Recipe, RecipeIngredient, Tag
 
 User = get_user_model()
+
+# Цвета PNG-заглушек (фон, акцент) по имени файла без расширения
+PLACEHOLDER_COLORS = {
+    "omlet": ("#fff6e5", "#f7c948"),
+    "pasta": ("#fff6e5", "#c0392b"),
+}
 
 AUTHOR_EMAIL = "author@test.ru"
 AUTHOR_USERNAME = "testuser"
@@ -95,6 +104,7 @@ class Command(BaseCommand):
 
     def _get_or_create_recipes(self, author, tag_map):
         for spec in RECIPES:
+            self._ensure_image(spec["image"])
             recipe = Recipe.objects.filter(name=spec["name"]).first()
             if recipe is None:
                 recipe = Recipe.objects.create(
@@ -132,3 +142,22 @@ class Command(BaseCommand):
                 self.stdout.write(
                     f"  + {name} ({amount} г) в рецепт '{recipe.name}'\n"
                 )
+
+    def _ensure_image(self, rel_path):
+        """Создаёт простую PNG-заглушку в MEDIA_ROOT, если файла нет.
+
+        Именованный том media наполняется содержимым образа только при
+        первом монтировании, поэтому изображения демо-рецептов надёжнее
+        генерировать при старте, а не хранить в репозитории.
+        """
+        dest = Path(settings.MEDIA_ROOT) / rel_path
+        if dest.is_file():
+            return
+        bg, accent = PLACEHOLDER_COLORS.get(
+            Path(rel_path).stem, ("#f2f2f2", "#9e9e9e"))
+        img = Image.new("RGB", (640, 640), bg)
+        draw = ImageDraw.Draw(img)
+        draw.ellipse([170, 170, 470, 470], fill=accent)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        img.save(dest)
+        self.stdout.write(f"Сгенерирована заглушка: {dest}")

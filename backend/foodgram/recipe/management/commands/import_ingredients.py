@@ -2,11 +2,24 @@ import csv
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
-
 from recipe.models import Ingredient
 
-PROJECT_ROOT = Path(__file__).resolve().parents[5]
-DEFAULT_CSV = PROJECT_ROOT / "data" / "ingredients.csv"
+
+def _find_default_csv():
+    """Ищет data/ingredients.csv вверх по дереву каталогов.
+
+    Работает и на хосте (backend/foodgram/... -> <корень репозитория>/data/),
+    и внутри контейнера (/app/recipe/... -> /app/data/).
+    """
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "data" / "ingredients.csv"
+        if candidate.is_file():
+            return candidate
+    # Фолбэк, если файл не найден (например, /app/data в контейнере)
+    return Path(__file__).resolve().parents[3] / "data" / "ingredients.csv"
+
+
+DEFAULT_CSV = _find_default_csv()
 
 
 class Command(BaseCommand):
