@@ -27,7 +27,9 @@ services:
     depends_on:
       - db
     volumes:
-      - static:/app/static
+      # volume static смонтирован на /app/backend_static, а STATIC_ROOT
+      # вложен (backend_static/static) — collectstatic пишет в volume:/static/
+      - static:/app/backend_static/
       - media:/app/media
     command: >
       sh -c "python manage.py migrate --noinput &&
@@ -38,10 +40,13 @@ services:
     restart: unless-stopped
 
   frontend:
+    # Контейнер-«копировальщик»: при старте раскладывает сборку React
+    # в ОБЩИЙ volume `static` (там же живёт статика Django, каталоги
+    # не пересекаются) и завершается. См. CMD в frontend/Dockerfile.
     image: justchuh/foodgram_frontend:latest
     container_name: foodgram-front
     volumes:
-      - frontend_build:/app/result_build/
+      - static:/app/result_build/
     restart: "no"
 
   nginx:
@@ -53,13 +58,13 @@ services:
     ports:
       - "80:80"
     volumes:
-      - frontend_build:/usr/share/nginx/html/
-      - static:/var/html/static/
-      - media:/var/html/media/
+      # Один volume static обслуживает и SPA (location /), и всю статику:
+      # /static/... -> /static/static/... (Django + ассеты React).
+      - static:/static/
+      - media:/media/
     restart: unless-stopped
 
 volumes:
   pg_data:
   static:
   media:
-  frontend_build:
