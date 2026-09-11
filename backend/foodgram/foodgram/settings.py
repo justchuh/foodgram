@@ -162,8 +162,14 @@ AUTH_USER_MODEL = 'recipe.User'
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
-STATIC_ROOT = BASE_DIR / 'static'
+STATIC_URL = '/static/'
+# Статика Django и React живут в одном volume `static` (см. compose и
+# infra/nginx.conf): volume смонтирован в контейнере бэкенда на
+# /app/backend_static, а STATIC_ROOT вложен в подпапку static/ — тогда
+# collectstatic пишет в volume:/static/{admin,rest_framework}, рядом
+# с ассетами React из build/static/ (js/, css/, media/). URL /static/...
+# в nginx через location / { alias /static/; } указывает прямо на файлы.
+STATIC_ROOT = BASE_DIR / 'backend_static' / 'static'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
