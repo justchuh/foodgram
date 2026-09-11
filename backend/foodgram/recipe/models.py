@@ -27,6 +27,9 @@ class User(AbstractUser):
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username', 'first_name', 'last_name']
 
+    def __str__(self):
+        return f"{self.first_name} {self.last_name} {self.username}"
+
     class Meta:
         verbose_name = "Пользователь"
         verbose_name_plural = "пользователи"
@@ -40,6 +43,9 @@ class Tag(models.Model):
         verbose_name = "Тег"
         verbose_name_plural = "теги"
 
+    def __str__(self):
+        return self.name
+
 
 class Ingredient(models.Model):
     name = models.CharField(max_length=MAX_LENGTH_INGREDIENT_NAME, unique=True)
@@ -48,6 +54,9 @@ class Ingredient(models.Model):
     class Meta:
         verbose_name = "Ингредиент"
         verbose_name_plural = "ингредиенты"
+
+    def __str__(self):
+        return self.name
 
 
 class RecipeIngredient(models.Model):
@@ -71,11 +80,11 @@ class RecipeIngredient(models.Model):
             ),
         ]
 
+    def __str__(self):
+        return f"{self.recipe.name}: {self.ingredients.name} ({self.amount})"
+
 
 class Recipe(models.Model):
-    # Дата публикации: чек-лист требует сортировку «новые — выше»
-    # (Meta.ordering ниже). Для существующих записей при миграции
-    # подставляется one-off default (см. 0002_recipe_pub_date).
     pub_date = models.DateTimeField('Дата публикации', auto_now_add=True)
     author = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name='recipes')
@@ -104,6 +113,9 @@ class Recipe(models.Model):
             self.short_code = code
         super().save(*args, **kwargs)
 
+    def __str__(self):
+        return self.name
+
 
 class Favorite(models.Model):
     user = models.ForeignKey(
@@ -123,6 +135,9 @@ class Favorite(models.Model):
             ),
         ]
 
+    def __str__(self):
+        return f"{self.user}-{self.recipe.name}"
+
 
 class ShoppingCart(models.Model):
     user = models.ForeignKey(
@@ -141,6 +156,9 @@ class ShoppingCart(models.Model):
                 name="unique_user_cart_recipe",
             ),
         ]
+
+    def __str__(self):
+        return f"{self.user} → {self.recipes.name}"
 
 
 class Subscription(models.Model):
@@ -176,3 +194,6 @@ class Subscription(models.Model):
     def clean(self):
         if self.user_id == self.author_id:
             raise ValidationError("Нельзя подписаться на самого себя.")
+
+    def __str__(self):
+        return f"{self.user}-{self.author}"
