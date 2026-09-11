@@ -13,17 +13,10 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv('SECRET_KEY')
 
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1', 'yes')
 
 ALLOWED_HOSTS = [
@@ -31,8 +24,6 @@ ALLOWED_HOSTS = [
     for host in os.getenv('ALLOWED_HOSTS').split(',') if host.strip()
 ]
 
-
-# Application definition
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -79,11 +70,6 @@ TEMPLATES = [
 WSGI_APPLICATION = 'foodgram.wsgi.application'
 
 
-# Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-
-# В Docker (compose задаёт DB_HOST=db) используем PostgreSQL,
-# без DB_HOST — локальная разработка на SQLite.
 if os.getenv('DB_HOST'):
     DATABASES = {
         'default': {
@@ -102,9 +88,6 @@ else:
             'NAME': BASE_DIR / 'db.sqlite3',
         }
     }
-
-# Password validation
-# https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -146,9 +129,6 @@ DJOSER = {
     },
 }
 
-# Internationalization
-# https://docs.djangoproject.com/en/5.2/topics/i18n/
-
 LANGUAGE_CODE = 'en-us'
 
 TIME_ZONE = 'UTC'
@@ -159,16 +139,8 @@ USE_TZ = True
 
 AUTH_USER_MODEL = 'recipe.User'
 
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = '/static/'
-# Статика Django и React живут в одном volume `static` (см. compose и
-# infra/nginx.conf): volume смонтирован в контейнере бэкенда на
-# /app/backend_static, а STATIC_ROOT вложен в подпапку static/ — тогда
-# collectstatic пишет в volume:/static/{admin,rest_framework}, рядом
-# с ассетами React из build/static/ (js/, css/, media/). URL /static/...
-# в nginx через location / { alias /static/; } указывает прямо на файлы.
 STATIC_ROOT = BASE_DIR / 'backend_static' / 'static'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
