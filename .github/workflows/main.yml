@@ -117,6 +117,9 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           script: |
+            echo "=== Освобождаем порт 80: останавливаем системный nginx на сервере ==="
+            sudo systemctl stop nginx || true
+            sudo systemctl disable nginx || true
             echo "=== Cleaning up disk space ==="
             # 1. Очистка системных логов
             echo "Cleaning system logs..."
