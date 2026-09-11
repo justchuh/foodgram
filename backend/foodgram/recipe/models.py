@@ -9,7 +9,8 @@ from .constants import (MAX_LENGTH_INGREDIENT_NAME, MAX_LENGTH_MAIL_LENGTH,
                         MAX_LENGTH_MEASUREMENT_UNIT, MAX_LENGTH_NAME,
                         MAX_LENGTH_NAME_TAG, MAX_LENGTH_RECIPE_NAME,
                         MAX_LENGTH_SHORT_LINK, MAX_LENGTH_SLUG_TAG,
-                        MAX_LENGTH_TEXT)
+                        MAX_LENGTH_TEXT
+                        )
 
 
 class User(AbstractUser):
