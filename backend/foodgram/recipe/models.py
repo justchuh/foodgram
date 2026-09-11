@@ -73,6 +73,10 @@ class RecipeIngredient(models.Model):
 
 
 class Recipe(models.Model):
+    # Дата публикации: чек-лист требует сортировку «новые — выше»
+    # (Meta.ordering ниже). Для существующих записей при миграции
+    # подставляется one-off default (см. 0002_recipe_pub_date).
+    pub_date = models.DateTimeField('Дата публикации', auto_now_add=True)
     author = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name='recipes')
     name = models.CharField(max_length=MAX_LENGTH_RECIPE_NAME)
@@ -88,6 +92,7 @@ class Recipe(models.Model):
         max_length=MAX_LENGTH_SHORT_LINK, unique=True, blank=True)
 
     class Meta:
+        ordering = ('-pub_date',)
         verbose_name = "Рецепт"
         verbose_name_plural = "рецепты"
 

@@ -236,6 +236,7 @@ class RecipeSerializer(serializers.ModelSerializer):
         model = Recipe
         fields = (
             "id",
+            "pub_date",
             "author",
             "ingredients",
             "tags",

@@ -19,7 +19,7 @@ class IngredientAdmin(admin.ModelAdmin):
 @admin.register(Recipe)
 class RecipeAdmin(admin.ModelAdmin):
     list_display = ('name', 'author_username', 'count_favorite')
-    search_fields = ('author_username', 'name')
+    search_fields = ('name', 'author__username')
     list_filter = ('tags', )
 
     @admin.display(description="Ник автора")
