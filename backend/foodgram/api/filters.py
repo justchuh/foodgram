@@ -1,21 +1,25 @@
 import django_filters
 from django_filters.rest_framework import FilterSet
-from recipe.models import Recipe
+from recipe.models import Recipe, Tag
+from rest_framework.filters import SearchFilter
 
 
 class RecipeFilter(FilterSet):
-    is_favorited = django_filters.CharFilter(
-        method="filter_is_favorited",
-    )
-    is_in_shopping_cart = django_filters.CharFilter(
+    is_favorited = django_filters.BooleanFilter(method="filter_is_favorited")
+    is_in_shopping_cart = django_filters.BooleanFilter(
         method="filter_is_in_shopping_cart",
     )
-    author = django_filters.NumberFilter(field_name="author_id")
-    tags = django_filters.CharFilter(method="filter_tags")
+    tags = django_filters.ModelMultipleChoiceFilter(
+        field_name="tags__slug",
+        to_field_name="slug",
+        queryset=Tag.objects.all(),
+        conjoined=False,
+        distinct=True,
+    )
 
     class Meta:
         model = Recipe
-        fields = ()
+        fields = ('author', 'tags')
 
     def _current_user(self):
         request = self.request
@@ -25,46 +29,21 @@ class RecipeFilter(FilterSet):
 
     def filter_is_favorited(self, queryset, name, value):
         user = self._current_user()
-        if value == "1":
-            if user is None:
-                return queryset.none()
-            return queryset.filter(
-                favorited_by__user=user
-            ).distinct()
-        if value == "0":
-            if user is None:
-                return queryset
-            return queryset.exclude(
-                favorited_by__user=user
-            ).distinct()
-        return queryset
+        if user is None:
+            return queryset.none() if value else queryset
+        if value:
+            return queryset.filter(favorited_by__user=user).distinct()
+        return queryset.exclude(favorited_by__user=user).distinct()
 
     def filter_is_in_shopping_cart(self, queryset, name, value):
         user = self._current_user()
-        if value == "1":
-            if user is None:
-                return queryset.none()
-            return queryset.filter(
-                in_shopping_cart_of__user=user
-            ).distinct()
-        if value == "0":
-            if user is None:
-                return queryset
-            return queryset.exclude(
-                in_shopping_cart_of__user=user
-            ).distinct()
-        return queryset
+        if user is None:
+            return queryset.none() if value else queryset
+        if value:
+            return queryset.filter(in_shopping_cart_of__user=user).distinct()
+        return queryset.exclude(in_shopping_cart_of__user=user).distinct()
 
-    def filter_tags(self, queryset, name, value):
-        if self.request is None:
-            return queryset
 
-        slugs = [
-            item.strip()
-            for raw in self.request.query_params.getlist('tags')
-            for item in raw.split(',')
-            if item.strip()
-        ]
-        if not slugs:
-            return queryset
-        return queryset.filter(tags__slug__in=slugs).distinct()
+class IngredientSearchFilter(SearchFilter):
+    """Поиск не по ?search а по ?name= по ТЗ."""
+    search_param = "name"

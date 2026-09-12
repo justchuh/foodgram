@@ -27,8 +27,6 @@ services:
     depends_on:
       - db
     volumes:
-      # volume static смонтирован на /app/backend_static, а STATIC_ROOT
-      # вложен (backend_static/static) — collectstatic пишет в volume:/static/
       - static:/app/backend_static/
       - media:/app/media
     command: >
@@ -40,9 +38,6 @@ services:
     restart: unless-stopped
 
   frontend:
-    # Контейнер-«копировальщик»: при старте раскладывает сборку React
-    # в ОБЩИЙ volume `static` (там же живёт статика Django, каталоги
-    # не пересекаются) и завершается. См. CMD в frontend/Dockerfile.
     image: justchuh/foodgram_frontend:latest
     container_name: foodgram-front
     volumes:
@@ -58,8 +53,6 @@ services:
     ports:
       - "80:80"
     volumes:
-      # Один volume static обслуживает и SPA (location /), и всю статику:
-      # /static/... -> /static/static/... (Django + ассеты React).
       - static:/static/
       - media:/media/
     restart: unless-stopped

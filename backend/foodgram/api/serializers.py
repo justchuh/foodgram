@@ -1,11 +1,6 @@
-import base64
-import uuid
-
 from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
-from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
-from recipe.constants import MAX_LENGTH_AVATARNAME
+from drf_extra_fields.fields import Base64ImageField
 from recipe.models import (Ingredient, Recipe, RecipeIngredient, Subscription,
                            Tag)
 from rest_framework import serializers
@@ -13,30 +8,8 @@ from rest_framework import serializers
 User = get_user_model()
 
 
-class Base64ImageField(serializers.ImageField):
-    def to_internal_value(self, data):
-        if isinstance(data, str) and data.startswith("data:image"):
-            format, imgstr = data.split(";base64,")
-            ext = format.split("/")[-1]
-            new_name = uuid.uuid4().hex[:MAX_LENGTH_AVATARNAME] + "."
-
-            data = ContentFile(base64.b64decode(imgstr), name=new_name + ext)
-
-        return super().to_internal_value(data)
-
-    def to_representation(self, value):
-        if not value:
-            return None
-
-        request = self.context.get("request")
-        if request:
-            return request.build_absolute_uri(value.url)
-
-        return value.url
-
-
 class UserAvatarSerializer(serializers.ModelSerializer):
-    avatar = Base64ImageField()
+    avatar = Base64ImageField(required=True, allow_null=False)
 
     class Meta:
         model = User
@@ -94,35 +67,6 @@ class UserSerializer(serializers.ModelSerializer):
             return False
         return Subscription.objects.filter(
             user=request.user, author=obj).exists()
-
-
-class UserCreateSerializer(serializers.ModelSerializer):
-
-    password = serializers.CharField(
-        write_only=True,
-        style={"input_type": "password"},
-    )
-
-    class Meta:
-        model = User
-        fields = (
-            "id",
-            "email",
-            "username",
-            "first_name",
-            "last_name",
-            "password",
-        )
-
-    def validate(self, attrs):
-        try:
-            validate_password(attrs["password"])
-        except Exception as exc:
-            raise serializers.ValidationError({"password": list(exc.messages)})
-        return attrs
-
-    def create(self, validated_data):
-        return User.objects.create_user(**validated_data)
 
 
 class RecipeShortSerializer(serializers.ModelSerializer):
@@ -188,9 +132,10 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
+        user = self.context['request'].user
         ingredients = validated_data.pop('ingredients')
         tags = validated_data.pop('tags')
-        recipe = Recipe.objects.create(**validated_data)
+        recipe = Recipe.objects.create(author=user, **validated_data)
         recipe.tags.set(tags)
         RecipeIngredient.objects.bulk_create([
             RecipeIngredient(recipe=recipe, **item) for item in ingredients
@@ -250,16 +195,10 @@ class RecipeSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "image", "author")
 
     def get_is_favorited(self, obj):
-        request = self.context.get("request")
-        if request is None or request.user.is_anonymous:
-            return False
-        return obj.favorited_by.filter(user=request.user).exists()
+        return bool(obj.favorited_by.all())
 
     def get_is_in_shopping_cart(self, obj):
-        request = self.context.get("request")
-        if request is None or request.user.is_anonymous:
-            return False
-        return obj.in_shopping_cart_of.filter(user=request.user).exists()
+        return bool(obj.in_shopping_cart_of.all())
 
 
 class AuthorSerializer(serializers.ModelSerializer):
@@ -287,13 +226,32 @@ class AuthorSerializer(serializers.ModelSerializer):
     def get_recipes(self, obj):
         recipes = obj.recipes.all()
         limit = self.context.get('recipes_limit')
-        if limit:
-            try:
-                recipes = recipes[:int(limit)]
-            except (TypeError, ValueError):
-                pass
+        if limit is not None and limit > 0:
+            recipes = recipes[:limit]
         return RecipeShortSerializer(
-            recipes,
-            many=True,
-            context=self.context,
+            recipes, many=True, context=self.context,
         ).data
+
+
+class SubscriptionCreateSerializer(serializers.Serializer):
+    """Валидация создания подписки.
+
+    author — PK пользователя, на которого подписываемся (из URL action),
+    user — текущий пользователь (request.user из context).
+    Запрещено подписываться на самого себя.
+    """
+    author = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.all(),
+    )
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        if not request:
+            return attrs
+        user = request.user
+        author = attrs.get("author")
+        if user and author and user == author:
+            raise serializers.ValidationError(
+                {"author": "Нельзя подписаться на самого себя."}
+            )
+        return attrs

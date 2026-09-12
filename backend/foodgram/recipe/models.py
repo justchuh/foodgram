@@ -5,12 +5,13 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 
-from .constants import (MAX_LENGTH_INGREDIENT_NAME, MAX_LENGTH_MAIL_LENGTH,
-                        MAX_LENGTH_MEASUREMENT_UNIT, MAX_LENGTH_NAME,
-                        MAX_LENGTH_NAME_TAG, MAX_LENGTH_RECIPE_NAME,
-                        MAX_LENGTH_SHORT_LINK, MAX_LENGTH_SLUG_TAG,
-                        MAX_LENGTH_TEXT
-                        )
+from .constants import (MAX_ATTEMPTS, MAX_LENGTH_INGREDIENT_NAME,
+                        MAX_LENGTH_MAIL_LENGTH, MAX_LENGTH_MEASUREMENT_UNIT,
+                        MAX_LENGTH_NAME, MAX_LENGTH_NAME_TAG,
+                        MAX_LENGTH_RECIPE_NAME, MAX_LENGTH_SHORT_LINK,
+                        MAX_LENGTH_SLUG_TAG, MAX_LENGTH_TEXT, MIN_AMOUNT_VALUE,
+                        MIN_COOKING_TIME)
+from .exception_recipe import ShortCodeGenerationError
 
 
 class User(AbstractUser):
@@ -69,7 +70,8 @@ class RecipeIngredient(models.Model):
         Ingredient, on_delete=models.CASCADE,
         related_name="recipe_ingredients",
     )
-    amount = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    amount = models.PositiveIntegerField(
+        validators=[MinValueValidator(MIN_AMOUNT_VALUE)])
 
     class Meta:
         verbose_name = "Ингредиент в рецепте"
@@ -93,7 +95,7 @@ class Recipe(models.Model):
     image = models.ImageField(upload_to='recipes_image/')
     text = models.TextField(max_length=MAX_LENGTH_TEXT)
     cooking_time = models.PositiveIntegerField(
-        validators=[MinValueValidator(1)]
+        validators=[MinValueValidator(MIN_COOKING_TIME)]
     )
     tags = models.ManyToManyField(Tag, related_name='recipes')
     ingredients = models.ManyToManyField(
@@ -108,39 +110,56 @@ class Recipe(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.short_code:
-            code = uuid.uuid4().hex[:8]
-            while Recipe.objects.filter(short_code=code).exists():
+            for _ in range(MAX_ATTEMPTS):
                 code = uuid.uuid4().hex[:8]
-            self.short_code = code
+                if not Recipe.objects.filter(short_code=code).exists():
+                    self.short_code = code
+                    break
+            else:
+                raise ShortCodeGenerationError(
+                    f"Не удалось сгенерировать код за {MAX_ATTEMPTS} попыток"
+                )
         super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
 
 
-class Favorite(models.Model):
+class AbstractUserRecipeRelation(models.Model):
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="favorites"
     )
-    recipe = models.ForeignKey(
+    recipes = models.ForeignKey(
         Recipe, on_delete=models.CASCADE, related_name="favorited_by"
     )
 
     class Meta:
-        verbose_name = "Избранное"
-        verbose_name_plural = "Избранное"
         constraints = [
             models.UniqueConstraint(
-                fields=["user", "recipe"],
+                fields=["user", "recipes"],
                 name="unique_user_favorite_recipe",
             ),
         ]
+        abstract = True
 
     def __str__(self):
-        return f"{self.user}-{self.recipe.name}"
+        return f"{self.user}-{self.recipes.name}"
 
 
-class ShoppingCart(models.Model):
+class Favorite(AbstractUserRecipeRelation):
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="favorites"
+    )
+    recipes = models.ForeignKey(
+        Recipe, on_delete=models.CASCADE, related_name="favorited_by"
+    )
+
+    class Meta(AbstractUserRecipeRelation.Meta):
+        verbose_name = "Избранное"
+        verbose_name_plural = "Избранное"
+
+
+class ShoppingCart(AbstractUserRecipeRelation):
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="shopping_cart"
     )
@@ -148,18 +167,17 @@ class ShoppingCart(models.Model):
         Recipe, on_delete=models.CASCADE, related_name="in_shopping_cart_of"
     )
 
-    class Meta:
+    class Meta(AbstractUserRecipeRelation.Meta):
         verbose_name = "Список покупок"
         verbose_name_plural = "Списки покупок"
+        # Имя constraint должно отличаться от унаследованного из
+        # AbstractUserRecipeRelation (иначе Django check E032).
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "recipes"],
-                name="unique_user_cart_recipe",
+                name="unique_user_shopping_cart_recipe",
             ),
         ]
-
-    def __str__(self):
-        return f"{self.user} → {self.recipes.name}"
 
 
 class Subscription(models.Model):
