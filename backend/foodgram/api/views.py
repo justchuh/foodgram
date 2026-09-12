@@ -178,14 +178,14 @@ class RecipeViewSet(viewsets.ModelViewSet):
 
         if request.method == 'DELETE':
             deleted, _ = model.objects.filter(
-                user=current_user, recipe=recipe,
+                user=current_user, recipes=recipe,
             ).delete()
             if deleted == 0:
                 return Response(status=status.HTTP_400_BAD_REQUEST)
             return Response(status=status.HTTP_204_NO_CONTENT)
 
         _, created = model.objects.get_or_create(
-            user=current_user, recipe=recipe,
+            user=current_user, recipes=recipe,
         )
         if not created:
             return Response(status=status.HTTP_400_BAD_REQUEST)
