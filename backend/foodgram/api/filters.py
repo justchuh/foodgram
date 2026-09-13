@@ -1,13 +1,19 @@
 import django_filters
 from django_filters.rest_framework import FilterSet
-from recipe.models import Recipe, Tag
+from django_filters.widgets import BooleanWidget
 from rest_framework.filters import SearchFilter
+
+from recipe.models import Recipe, Tag
 
 
 class RecipeFilter(FilterSet):
-    is_favorited = django_filters.BooleanFilter(method="filter_is_favorited")
+    is_favorited = django_filters.BooleanFilter(
+        method="filter_is_favorited",
+        widget=BooleanWidget,
+    )
     is_in_shopping_cart = django_filters.BooleanFilter(
         method="filter_is_in_shopping_cart",
+        widget=BooleanWidget,
     )
     tags = django_filters.ModelMultipleChoiceFilter(
         field_name="tags__slug",
