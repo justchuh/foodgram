@@ -1,5 +1,6 @@
-from recipe.constants import PAGINATE_MAX_PAGE_SIZE, PAGINATE_PAGE_SIZE
 from rest_framework.pagination import PageNumberPagination
+
+from recipe.constants import PAGINATE_MAX_PAGE_SIZE, PAGINATE_PAGE_SIZE
 
 
 class LimitPageNumberPaginations(PageNumberPagination):
