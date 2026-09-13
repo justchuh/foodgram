@@ -32,16 +32,16 @@ class RecipeFilter(FilterSet):
         if user is None:
             return queryset.none() if value else queryset
         if value:
-            return queryset.filter(favorited_by__user=user).distinct()
-        return queryset.exclude(favorited_by__user=user).distinct()
+            return queryset.filter(favorite_entries__user=user).distinct()
+        return queryset.exclude(favorite_entries__user=user).distinct()
 
     def filter_is_in_shopping_cart(self, queryset, name, value):
         user = self._current_user()
         if user is None:
             return queryset.none() if value else queryset
         if value:
-            return queryset.filter(in_shopping_cart_of__user=user).distinct()
-        return queryset.exclude(in_shopping_cart_of__user=user).distinct()
+            return queryset.filter(shoppingcart_entries__user=user).distinct()
+        return queryset.exclude(shoppingcart_entries__user=user).distinct()
 
 
 class IngredientSearchFilter(SearchFilter):

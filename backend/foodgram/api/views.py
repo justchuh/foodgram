@@ -2,7 +2,7 @@ from api.serializers import (AuthorSerializer, IngredientSerializer,
                              RecipeCreateSerializer, RecipeSerializer,
                              SubscriptionCreateSerializer, TagSerializer)
 from django.contrib.auth import get_user_model
-from django.db.models import Prefetch, Sum
+from django.db.models import Exists, OuterRef, Sum
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.views.generic import RedirectView
@@ -33,13 +33,6 @@ class UserViewSet(DjoserViewSet):
             return [IsAuthenticated()]
         return permissions
 
-    def _parse_recipes_limit(self, request):
-        raw = request.query_params.get('recipes_limit')
-        try:
-            return int(raw) if raw else None
-        except (TypeError, ValueError):
-            return None
-
     @action(detail=False, methods=['put', 'delete'], url_path='me/avatar',
             permission_classes=[IsAuthenticated, ])
     def avatar(self, request):
@@ -65,14 +58,12 @@ class UserViewSet(DjoserViewSet):
         authors = User.objects.filter(
             subscribers__user=current_user).order_by('id').distinct()
 
-        recipes_limit = self._parse_recipes_limit(request)
         page = self.paginate_queryset(authors)
         serializer_subscribers = AuthorSerializer(
             page,
             many=True,
             context={
                 'request': request,
-                'recipes_limit': recipes_limit,
             },
         )
         return self.get_paginated_response(serializer_subscribers.data)
@@ -92,8 +83,6 @@ class UserViewSet(DjoserViewSet):
                 return Response(status=status.HTTP_400_BAD_REQUEST)
             return Response(status=status.HTTP_204_NO_CONTENT)
 
-        # Валидация подписки (нельзя подписаться на самого себя)
-        # вынесена в сериализатор.
         serializer = SubscriptionCreateSerializer(
             data={'author': author.pk},
             context={'request': request},
@@ -107,13 +96,10 @@ class UserViewSet(DjoserViewSet):
         if not created:
             return Response(status=status.HTTP_400_BAD_REQUEST)
 
-        recipes_limit = self._parse_recipes_limit(request)
-
         serializer_subscribe = AuthorSerializer(
             author,
             context={
                 'request': request,
-                'recipes_limit': recipes_limit,
             })
         return Response(
             data=serializer_subscribe.data, status=status.HTTP_201_CREATED)
@@ -142,26 +128,20 @@ class RecipeViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        queryset = (
-            Recipe.objects
-            .select_related("author")
-            .prefetch_related(
-                "tags",
-                "recipe_ingredients__ingredients",
-            )
+        queryset = Recipe.objects.select_related("author").prefetch_related(
+            "tags", "recipe_ingredients__ingredients",
         )
-
         if user.is_authenticated:
-            fav_qs = Favorite.objects.filter(user=user)
-            cart_qs = ShoppingCart.objects.filter(user=user)
-        else:
-            fav_qs = Favorite.objects.none()
-            cart_qs = ShoppingCart.objects.none()
-
-        return queryset.prefetch_related(
-            Prefetch("favorited_by", queryset=fav_qs),
-            Prefetch("in_shopping_cart_of", queryset=cart_qs),
-        )
+            queryset = queryset.annotate(
+                is_favorited=Exists(
+                    Favorite.objects.filter(user=user, recipes=OuterRef("pk"))
+                ),
+                is_in_shopping_cart=Exists(
+                    ShoppingCart.objects.filter(
+                        user=user, recipes=OuterRef("pk"))
+                ),
+            )
+        return queryset
 
     @action(detail=True, methods=["get", ], url_path='get-link')
     def get_link(self, request, pk=None):
@@ -218,7 +198,7 @@ class RecipeViewSet(viewsets.ModelViewSet):
         current_user = request.user
         ingredients = (
             RecipeIngredient.objects
-            .filter(recipe__in_shopping_cart_of__user=current_user)
+            .filter(recipe__shoppingcart_entries__user=current_user)
             .values('ingredients__name', 'ingredients__measurement_unit')
             .annotate(total_amount=Sum('amount'))
             .order_by('ingredients__name')

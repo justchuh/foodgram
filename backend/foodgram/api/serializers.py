@@ -195,10 +195,10 @@ class RecipeSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "image", "author")
 
     def get_is_favorited(self, obj):
-        return bool(obj.favorited_by.all())
+        return getattr(obj, "is_favorited", False)
 
     def get_is_in_shopping_cart(self, obj):
-        return bool(obj.in_shopping_cart_of.all())
+        return getattr(obj, "is_in_shopping_cart", False)
 
 
 class AuthorSerializer(serializers.ModelSerializer):
@@ -225,7 +225,8 @@ class AuthorSerializer(serializers.ModelSerializer):
 
     def get_recipes(self, obj):
         recipes = obj.recipes.all()
-        limit = self.context.get('recipes_limit')
+        request = self.context.get('request')
+        limit = request.query_params.get('recipes_limit')
         if limit is not None and limit > 0:
             recipes = recipes[:limit]
         return RecipeShortSerializer(
@@ -234,12 +235,6 @@ class AuthorSerializer(serializers.ModelSerializer):
 
 
 class SubscriptionCreateSerializer(serializers.Serializer):
-    """Валидация создания подписки.
-
-    author — PK пользователя, на которого подписываемся (из URL action),
-    user — текущий пользователь (request.user из context).
-    Запрещено подписываться на самого себя.
-    """
     author = serializers.PrimaryKeyRelatedField(
         queryset=User.objects.all(),
     )

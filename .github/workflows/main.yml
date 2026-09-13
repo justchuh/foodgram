@@ -1,15 +1,3 @@
-# Главный CI/CD пайплайн Foodgram.
-# Стадии:
-#   1. tests       — проверка кода бэкенда линтером flake8 (тестов в проекте нет)
-#   2. build_push  — сборка и публикация трёх Docker-образов в Docker Hub
-#      (backend, frontend, gateway). Gateway собирается из КОРНЯ репозитория:
-#      в образ запекаются infra/nginx.conf и docs/ (документация API).
-#   3. deploy      — очистка диска сервера, копирование компоуза,
-#      pull образов и перезапуск. Миграции/статика/импорт данных выполняются
-#      автоматически командой контейнера бэкенда при старте.
-#   4. send_message — уведомление в Telegram.
-#
-# Запуск: push в main или вручную (workflow_dispatch).
 name: Foodgram dev or main workflow
 
 on:

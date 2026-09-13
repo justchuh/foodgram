@@ -11,7 +11,7 @@ from .constants import (MAX_ATTEMPTS, MAX_LENGTH_INGREDIENT_NAME,
                         MAX_LENGTH_RECIPE_NAME, MAX_LENGTH_SHORT_LINK,
                         MAX_LENGTH_SLUG_TAG, MAX_LENGTH_TEXT, MIN_AMOUNT_VALUE,
                         MIN_COOKING_TIME)
-from .exception_recipe import ShortCodeGenerationError
+from .exceptions import ShortCodeGenerationError
 
 
 class User(AbstractUser):
@@ -127,57 +127,36 @@ class Recipe(models.Model):
 
 class AbstractUserRecipeRelation(models.Model):
     user = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name="favorites"
+        User, on_delete=models.CASCADE, related_name="%(class)ss"
     )
     recipes = models.ForeignKey(
-        Recipe, on_delete=models.CASCADE, related_name="favorited_by"
+        Recipe, on_delete=models.CASCADE, related_name="%(class)s_entries"
     )
 
     class Meta:
+        abstract = True
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "recipes"],
-                name="unique_user_favorite_recipe",
+                name="unique_user_%(class)s_recipe",
             ),
         ]
-        abstract = True
 
     def __str__(self):
         return f"{self.user}-{self.recipes.name}"
 
 
 class Favorite(AbstractUserRecipeRelation):
-    user = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name="favorites"
-    )
-    recipes = models.ForeignKey(
-        Recipe, on_delete=models.CASCADE, related_name="favorited_by"
-    )
-
     class Meta(AbstractUserRecipeRelation.Meta):
         verbose_name = "Избранное"
         verbose_name_plural = "Избранное"
 
 
 class ShoppingCart(AbstractUserRecipeRelation):
-    user = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name="shopping_cart"
-    )
-    recipes = models.ForeignKey(
-        Recipe, on_delete=models.CASCADE, related_name="in_shopping_cart_of"
-    )
 
     class Meta(AbstractUserRecipeRelation.Meta):
         verbose_name = "Список покупок"
         verbose_name_plural = "Списки покупок"
-        # Имя constraint должно отличаться от унаследованного из
-        # AbstractUserRecipeRelation (иначе Django check E032).
-        constraints = [
-            models.UniqueConstraint(
-                fields=["user", "recipes"],
-                name="unique_user_shopping_cart_recipe",
-            ),
-        ]
 
 
 class Subscription(models.Model):
