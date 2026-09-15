@@ -1,7 +1,7 @@
 from django.contrib import admin
 
-from .models import (Favorite, Ingredient, Recipe, ShoppingCart,
-                     Subscription, Tag, User, RecipeIngredient)
+from .models import (Favorite, Ingredient, Recipe, RecipeIngredient,
+                     ShoppingCart, Subscription, Tag, User)
 
 
 class RecipeIngredientInline(admin.TabularInline):
