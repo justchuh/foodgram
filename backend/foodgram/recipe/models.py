@@ -62,8 +62,6 @@ class RecipeIngredient(models.Model):
         validators=[MinValueValidator(MIN_AMOUNT_VALUE)])
 
     class Meta:
-        verbose_name = "Ингредиент в рецепте"
-        verbose_name_plural = "ингредиенты в рецепте"
         constraints = [
             models.UniqueConstraint(
                 fields=["recipe", "ingredients"],
