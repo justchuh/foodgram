@@ -28,6 +28,7 @@ class RecipeAdmin(admin.ModelAdmin):
     list_display = ('name', 'author_username', 'count_favorite')
     search_fields = ('name', 'author__username')
     list_filter = ('tags', )
+    inlines = (RecipeIngredientInline, )
 
     @admin.display(description="Ник автора")
     def author_username(self, obj):
