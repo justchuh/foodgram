@@ -32,18 +32,10 @@ class User(AbstractUser):
     def __str__(self):
         return f"{self.first_name} {self.last_name} {self.username}"
 
-    class Meta:
-        verbose_name = "Пользователь"
-        verbose_name_plural = "пользователи"
-
 
 class Tag(models.Model):
     name = models.CharField(max_length=MAX_LENGTH_NAME_TAG, unique=True)
     slug = models.SlugField(max_length=MAX_LENGTH_SLUG_TAG, unique=True)
-
-    class Meta:
-        verbose_name = "Тег"
-        verbose_name_plural = "теги"
 
     def __str__(self):
         return self.name
@@ -52,10 +44,6 @@ class Tag(models.Model):
 class Ingredient(models.Model):
     name = models.CharField(max_length=MAX_LENGTH_INGREDIENT_NAME, unique=True)
     measurement_unit = models.CharField(max_length=MAX_LENGTH_MEASUREMENT_UNIT)
-
-    class Meta:
-        verbose_name = "Ингредиент"
-        verbose_name_plural = "ингредиенты"
 
     def __str__(self):
         return self.name
@@ -105,8 +93,6 @@ class Recipe(models.Model):
 
     class Meta:
         ordering = ('-pub_date',)
-        verbose_name = "Рецепт"
-        verbose_name_plural = "рецепты"
 
     def save(self, *args, **kwargs):
         if not self.short_code:
@@ -147,16 +133,11 @@ class AbstractUserRecipeRelation(models.Model):
 
 
 class Favorite(AbstractUserRecipeRelation):
-    class Meta(AbstractUserRecipeRelation.Meta):
-        verbose_name = "Избранное"
-        verbose_name_plural = "Избранное"
+    pass
 
 
 class ShoppingCart(AbstractUserRecipeRelation):
-
-    class Meta(AbstractUserRecipeRelation.Meta):
-        verbose_name = "Список покупок"
-        verbose_name_plural = "Списки покупок"
+    pass
 
 
 class Subscription(models.Model):
@@ -175,9 +156,6 @@ class Subscription(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        verbose_name = "Подписка"
-        verbose_name_plural = "подписки"
-
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "author"],

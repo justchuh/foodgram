@@ -1,7 +1,14 @@
 from django.contrib import admin
 
-from .models import (Favorite, Ingredient, Recipe, RecipeIngredient,
-                     ShoppingCart, Subscription, Tag, User)
+from .models import (Favorite, Ingredient, Recipe, ShoppingCart,
+                     Subscription, Tag, User, RecipeIngredient)
+
+
+class RecipeIngredientInline(admin.TabularInline):
+    model = RecipeIngredient
+    min_num = 1
+    extra = 0
+    validate_min = True
 
 
 @admin.register(User)
@@ -32,7 +39,6 @@ class RecipeAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Tag)
-admin.site.register(RecipeIngredient)
 admin.site.register(Favorite)
 admin.site.register(ShoppingCart)
 admin.site.register(Subscription)
