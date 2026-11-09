@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db.models import Exists, OuterRef, Sum
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.views.generic import RedirectView
 from django_filters.rest_framework import DjangoFilterBackend
