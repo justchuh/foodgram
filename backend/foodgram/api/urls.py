@@ -15,6 +15,4 @@ urlpatterns = [
     re_path(r"^s/(?P<short_code>[0-9a-f]{8})/$",
             RecipeShortRedirectView.as_view(), name="recipe_short_redirect"),
     path("", include(router.urls)),
-    # path("", , name"about"),
-    # path("about/", , name"about"),
 ]

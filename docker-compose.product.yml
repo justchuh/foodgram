@@ -29,11 +29,12 @@ services:
     volumes:
       - static:/app/backend_static/
       - media:/app/media
+    # В продакшене тестовые данные (populate_recipe_data) отключены,
+    # база данных остаётся чистой для реальных пользователей:
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput &&
              python manage.py import_ingredients &&
-             python manage.py populate_recipe_data &&
              gunicorn --bind 0.0.0.0:8000 foodgram.wsgi"
     restart: unless-stopped
 

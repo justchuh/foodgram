@@ -227,9 +227,15 @@ class AuthorSerializer(serializers.ModelSerializer):
     def get_recipes(self, obj):
         recipes = obj.recipes.all()
         request = self.context.get('request')
-        limit = request.query_params.get('recipes_limit')
-        if limit is not None and limit > 0:
-            recipes = recipes[:limit]
+        if request:
+            limit = request.query_params.get('recipes_limit')
+            if limit:
+                try:
+                    limit = int(limit)
+                    if limit > 0:
+                        recipes = recipes[:limit]
+                except (ValueError, TypeError):
+                    pass
         return RecipeShortSerializer(
             recipes, many=True, context=self.context,
         ).data

@@ -218,6 +218,3 @@ class IngredientsViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = IngredientSerializer
     filter_backends = [IngredientSearchFilter]
     search_fields = ["^name"]
-
-# def about(request):
-#     return render(request, '')
