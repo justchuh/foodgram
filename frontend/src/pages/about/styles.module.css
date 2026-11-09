@@ -41,12 +41,14 @@
   font-family: "SF Pro Display", sans-serif;
   font-style: normal;
   font-weight: 500;
-  font-size: 18px;
-  line-height: 130%;
+  font-size: 21px;
+  line-height: 150%;
   color: #000;
 }
 
 .textItem {
+  font-size: 21px;
+  line-height: 150%;
   margin: 0 0 16px;
 }
 
