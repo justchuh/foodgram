@@ -41,7 +41,7 @@ cd foodgram
 DOCKER_USERNAME=docker_username
 SECRET_KEY=<секретный ключ Django>
 DEBUG=False
-ALLOWED_HOSTS=nam-namr.ddns.net,127.0.0.1,localhost
+ALLOWED_HOSTS=
 POSTGRES_DB=foodgram
 POSTGRES_USER=foodgram_user
 POSTGRES_PASSWORD=<пароль от БД>
@@ -152,7 +152,7 @@ sudo docker compose -f docker-compose.product.yml up -d
 | Адрес | http://nam-namr.ddns.net/admin/ |
 | Логин (email) | `armenbogomolov10@gmail.com` |
 | Логин (username) | `chuh` |
-| Пароль | `Armen.2347` |
+| Пароль | `gfgf` |
 
 Вход возможен и по email, и по username (поле авторизации проекта — email).
 
