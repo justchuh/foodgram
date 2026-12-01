@@ -915,13 +915,15 @@ class Command(BaseCommand):
                     cooking_time=spec["cooking_time"],
                     image=spec["image"],
                 )
-                self.stdout.write(f"Создан рецепт: {spec['name']} ({author.username})\n")
+                self.stdout.write(
+                    f"Создан рецепт: {spec['name']} ({author.username})\n")
             else:
                 self.stdout.write(f"Рецепт уже существует: {spec['name']}\n")
                 if not recipe.image or recipe.image.name != spec["image"]:
                     recipe.image = spec["image"]
                     recipe.save(update_fields=["image"])
-                    self.stdout.write(f"  [✓] Обновлено изображение рецепта: {spec['name']}\n")
+                    self.stdout.write(
+                        f"  [✓] Обновлено изображение рецепта: {spec['name']}\n")
 
             recipe.tags.set(
                 [tag_map[slug] for slug in spec["tag_slugs"] if slug in tag_map]
@@ -953,7 +955,8 @@ class Command(BaseCommand):
             try:
                 req = urllib.request.Request(
                     image_url,
-                    headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+                    headers={
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
                 )
                 with urllib.request.urlopen(req, timeout=1.5) as resp:
                     if resp.status == 200:
@@ -984,12 +987,14 @@ class Command(BaseCommand):
             try:
                 req = urllib.request.Request(
                     avatar_url,
-                    headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+                    headers={
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
                 )
                 with urllib.request.urlopen(req, timeout=1.5) as resp:
                     if resp.status == 200:
                         dest.write_bytes(resp.read())
-                        self.stdout.write(f"  [✓] Аватар скачан: {dest.name}\n")
+                        self.stdout.write(
+                            f"  [✓] Аватар скачан: {dest.name}\n")
                         return
             except Exception:
                 pass
