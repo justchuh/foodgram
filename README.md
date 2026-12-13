@@ -163,4 +163,4 @@ sudo docker compose -f docker-compose.product.yml up -d
 | Email | `author@test.ru` |
 | Пароль | `TestPassword123` |
 
-> ⚠️ Учетные данные в этом README — тестовые, для проверки учебного проекта.
+> ⚠️ Учетные данные в этом README — тестовые
